@@ -7,4 +7,9 @@ pydantic-settings==2.10.1
 sqlalchemy==2.0.36
 psycopg2-binary==2.9.10
 
+# Auth: JWTs, provider token checks, encryption of the Apple refresh token
+PyJWT[crypto]==2.10.1
+httpx==0.28.1
+cryptography>=43.0.0
+
 python-dotenv==1.2.2
