@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_SECONDS: int = 900
     REFRESH_TOKEN_EXPIRE_DAYS: int = 60
 
+    # Sign-in requests allowed per minute from one IP
+    AUTH_RATE_LIMIT_PER_MINUTE: int = 10
+
     # Encrypts the Apple refresh token before it is stored
     ENCRYPTION_KEY: str = ""
 

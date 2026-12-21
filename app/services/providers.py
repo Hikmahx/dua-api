@@ -23,6 +23,7 @@ FACEBOOK_GRAPH = "https://graph.facebook.com"
 APPLE_ISSUER = "https://appleid.apple.com"
 APPLE_JWKS_URL = f"{APPLE_ISSUER}/auth/keys"
 APPLE_TOKEN_URL = f"{APPLE_ISSUER}/auth/token"
+APPLE_REVOKE_URL = f"{APPLE_ISSUER}/auth/revoke"
 
 
 @dataclass
@@ -206,3 +207,27 @@ def exchange_apple_code(code: str) -> Optional[str]:
         logger.warning("Apple code exchange failed")
         return None
 
+
+def revoke_apple_token(refresh_token: str) -> bool:
+    """Cuts the app's access to the person's Apple account (Apple requires this when an
+    account is deleted). True when done, or when Apple says the token is already invalid."""
+    try:
+        with _client() as client:
+            res = client.post(
+                APPLE_REVOKE_URL,
+                data={
+                    "client_id": settings.APPLE_BUNDLE_ID,
+                    "client_secret": _apple_client_secret(),
+                    "token": refresh_token,
+                    "token_type_hint": "refresh_token",
+                },
+            )
+        if res.status_code == 200:
+            return True
+        if res.status_code == 400 and res.json().get("error") == "invalid_grant":
+            return True  # already revoked or expired, so there is nothing left to revoke
+        logger.warning("Apple revoke failed with status %s", res.status_code)
+        return False
+    except (httpx.HTTPError, jwt.PyJWTError, ValueError):
+        logger.warning("Apple revoke failed")
+        return False

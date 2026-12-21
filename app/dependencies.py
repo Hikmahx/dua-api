@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -24,4 +26,14 @@ def get_current_user(
     user = db.get(User, decode_access_token(credentials.credentials))
     if user is None:  # the account no longer exists
         raise HTTPException(status_code=401, detail="unauthorized")
+    return user
+
+
+def get_own_user(user_id: UUID, user: User = Depends(get_current_user)) -> User:
+    """
+    For routes like /users/{user_id}: a person can only reach their own account.
+    Any other id answers 404, not 403, so ids can't be probed.
+    """
+    if user.id != user_id:
+        raise HTTPException(status_code=404, detail="not_found")
     return user

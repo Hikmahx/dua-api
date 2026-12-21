@@ -47,6 +47,7 @@ Why the session pooler: the direct connection is IPv6 only, and the session pool
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | Facebook app credentials |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple sign-in; the key is the `.p8` contents with `\n` for line breaks |
 | `ACCESS_TOKEN_EXPIRE_SECONDS`, `REFRESH_TOKEN_EXPIRE_DAYS` | Token lifetimes (900 and 60) |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | Max sign-in requests per IP per minute (10) |
 | `ALLOWED_ORIGINS_STR` | Comma-separated browser origins for CORS |
 | `APP_NAME`, `DEBUG` | Optional |
 
@@ -56,13 +57,15 @@ Why the session pooler: the direct connection is IPv6 only, and the session pool
 app/
 ├── __init__.py
 ├── main.py                 App, CORS, startup, error format and routers
-├── dependencies.py         get_current_user
+├── dependencies.py         get_current_user, get_own_user
 ├── routers/
 │   ├── auth.py             /api/auth
+│   ├── users.py            /api/users
 │   └── health.py           /api/health
 ├── core/
 │   ├── config.py           Settings from .env
 │   ├── security.py         Access and refresh tokens
+│   ├── rate_limit.py       Per-IP rate limiter
 │   └── encryption.py       Encrypts the Apple refresh token
 ├── db/
 │   └── database.py         Engine, session, init_db
@@ -75,9 +78,9 @@ app/
 │   └── user.py
 └── services/
     ├── auth.py             Sign in, refresh, logout
+    ├── user.py             Edit profile, reset user code, delete account
     ├── providers.py        Google, Facebook and Apple token checks
     └── user_code.py        User code rules
-tests/                      pytest (pip install -r requirements-dev.txt && pytest)
 ```
 
 Tables are created on startup by `init_db()`. It only creates missing tables, so when you change an existing table later, alter it in the Supabase SQL editor.
@@ -89,6 +92,7 @@ Tables are created on startup by `init_db()`. It only creates missing tables, so
 - The server replies with a 15-minute access token and a rotating refresh token (stored hashed).
 - Reusing an old refresh token revokes the whole family and answers `401 token_reused`.
 - Protected routes use `Depends(get_current_user)`. Scope every query by `user.id`, and answer 404 (not 403) for other people's rows.
+- Routes like `/users/{user_id}` use `Depends(get_own_user)`, which only lets a person reach their own account and answers 404 for any other id.
 - Errors: routes and services raise `HTTPException(status_code=..., detail="some_code")` and the app receives `{ "error": { "code": "some_code" } }`.
 
 ## Endpoints
@@ -98,11 +102,20 @@ All routes live under `/api`. Right now:
 - `GET /auth` gets the logged in user
 - `POST /auth/google`, `POST /auth/facebook`, `POST /auth/apple`
 - `POST /auth/refresh`, `POST /auth/logout`
+- `PATCH /users/{user_id}` edits the profile: `firstName`, `lastName`, `email`, `avatar`. Send only what changes. An empty `lastName` removes it, and `email` can only be set while the account has none.
+- `POST /users/{user_id}/user-code/reset` makes a new user code and the old one stops working.
+- `DELETE /users/{user_id}` deletes the account. For Apple accounts the Apple token is revoked first; if that fails the account is kept and the API answers `503`.
 - `GET /health` checks the server, `GET /health/db` checks the database connection.
+
+## Rate limits
+
+- `POST /auth/google`, `/facebook`, `/apple`, `/refresh` and `/logout` share one limit per IP (`AUTH_RATE_LIMIT_PER_MINUTE`). Past it, the API answers `429 rate_limited` with a `Retry-After` header.
+- Counters live in memory, so they reset on restart and are per process.
+- Behind a proxy or host load balancer, the server sees the proxy's IP unless uvicorn trusts the forwarded headers. If your host sets `X-Forwarded-For` itself, start uvicorn with `--proxy-headers --forwarded-allow-ips="*"`.
 
 ## User codes
 
-Two initials and 6 random characters (for example `BG7K3M9A`). The length is `USER_CODE_SUFFIX_LENGTH` in `app/utils/user_code.py`, and the app must use the same value.
+Two initials and 6 random characters (for example `BG7K3M9A`). The length is `USER_CODE_SUFFIX_LENGTH` in `app/services/user_code.py`, and the app must use the same value.
 
 ## Docker
 
