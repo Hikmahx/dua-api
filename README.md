@@ -11,7 +11,7 @@ Create a virtual environment and install the dependencies:
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt || ./venv/bin/python -m pip install -r requirements.txt
 ```
 
 Copy the example env file and fill it in (see Environment):
@@ -35,6 +35,20 @@ The docs are at http://localhost:8000/docs. If `python` or `pip` points outside 
 3. Paste it into `DATABASE_URL` in `.env`.
 
 Why the session pooler: the direct connection is IPv6 only, and the session pooler works on IPv4 too. Use it for the server.
+
+## Generate the secrets
+
+Run these in your terminal and paste each result into `.env`:
+
+```bash
+# JWT_SECRET
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+
+# ENCRYPTION_KEY (only needed for Apple sign-in)
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Each line in `.env` must look like `NAME=value`. A line that doesn't parse is skipped along with everything after it, and the server fails to start with `JWT_SECRET Field required`. After editing `.env`, stop the server and start it again, because `--reload` only watches `.py` files.
 
 ## Environment
 
