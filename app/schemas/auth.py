@@ -1,17 +1,7 @@
 from typing import Optional
 
-from pydantic import Field
-
 from app.schemas.base import CamelModel
 from app.schemas.user import UserResponse
-
-
-class GoogleSignInRequest(CamelModel):
-    id_token: str = Field(min_length=1)
-
-
-class FacebookSignInRequest(CamelModel):
-    access_token: str = Field(min_length=1)
 
 
 class AppleFullName(CamelModel):
@@ -19,23 +9,12 @@ class AppleFullName(CamelModel):
     family_name: Optional[str] = None
 
 
-class AppleSignInRequest(CamelModel):
-    identity_token: str = Field(min_length=1)
-    authorization_code: str = Field(min_length=1)
-    nonce: Optional[str] = None
+class SessionRequest(CamelModel):
+    """Both fields are only for Apple sign-in."""
     full_name: Optional[AppleFullName] = None
+    apple_authorization_code: Optional[str] = None
 
 
-class RefreshRequest(CamelModel):
-    refresh_token: str = Field(min_length=1)
-
-
-class TokensResponse(CamelModel):
-    access_token: str
-    refresh_token: str
-    expires_in: int
-
-
-class AuthResponse(TokensResponse):
+class SessionResponse(CamelModel):
     user: UserResponse
     is_new_user: bool

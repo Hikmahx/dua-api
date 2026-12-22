@@ -1,15 +1,13 @@
 import logging
 
 from fastapi import HTTPException
-from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.encryption import decrypt
-from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.schemas.user import UpdateUserRequest
-from app.services import providers
+from app.services import apple, supabase_admin
 from app.services.user_code import generate_user_code
 
 logger = logging.getLogger(__name__)
@@ -56,12 +54,13 @@ def delete_user(db: Session, user: User) -> None:
     When the library, kindred and shares tables exist, delete their rows here too.
     """
     # Apple needs its token revoked. If that fails, stop so the person can try again.
-    if user.auth_provider == "apple":
-        if user.apple_refresh_token_enc:
-            if not providers.revoke_apple_token(decrypt(user.apple_refresh_token_enc)):
-                raise HTTPException(status_code=503, detail="internal")
-        else:
-            logger.warning("Apple account deleted without a stored token, so nothing was revoked")
+    if user.apple_refresh_token_enc:
+        if not apple.revoke_apple_token(decrypt(user.apple_refresh_token_enc)):
+            raise HTTPException(status_code=503, detail="internal")
+    elif user.auth_provider == "apple":
+        logger.warning("Apple account deleted without a stored token, so nothing was revoked")
 
-    db.execute(delete(RefreshToken).where(RefreshToken.user_id == user.id))
     db.delete(user)
+    db.flush()
+    # Last, so that a failure here rolls the profile deletion back
+    supabase_admin.delete_auth_user(user.id)

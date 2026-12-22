@@ -1,6 +1,4 @@
-import uuid
-
-from sqlalchemy import JSON, Column, DateTime, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import JSON, Column, DateTime, String, Text, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 
@@ -18,13 +16,10 @@ DEFAULT_AVATAR = {
 
 
 class User(Base):
-    """One row per person, found by (auth_provider, provider_user_id) and never by email."""
+    """One profile per person. The id is the Supabase Auth user id."""
     __tablename__ = "users"
-    __table_args__ = (
-        UniqueConstraint("auth_provider", "provider_user_id", name="uq_users_provider_account"),
-    )
 
-    id                      = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    id                      = Column(Uuid, primary_key=True)
     user_code               = Column(String(2 + USER_CODE_SUFFIX_LENGTH), unique=True,
                                      nullable=False, index=True)
     email                   = Column(String(320))
@@ -32,8 +27,7 @@ class User(Base):
     last_name               = Column(String(40))
     avatar                  = Column(JSON().with_variant(JSONB(), "postgresql"),
                                      nullable=False, default=lambda: dict(DEFAULT_AVATAR))
-    auth_provider           = Column(String(16), nullable=False)  # google | facebook | apple
-    provider_user_id        = Column(String(255), nullable=False)
+    auth_provider           = Column(String(16), nullable=False)  # the first provider used
     apple_refresh_token_enc = Column(Text)
     created_at              = Column(DateTime(timezone=True), server_default=func.now())
     updated_at              = Column(DateTime(timezone=True), server_default=func.now(),

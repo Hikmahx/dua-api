@@ -1,6 +1,6 @@
-import hashlib
-import secrets
-from datetime import datetime, timedelta, timezone
+"""Checks the access tokens issued by Supabase Auth."""
+from dataclasses import dataclass, field
+from functools import lru_cache
 from uuid import UUID
 
 import jwt
@@ -10,42 +10,46 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-ALGORITHM = "HS256"
+
+@dataclass
+class TokenUser:
+    id: UUID
+    email: str | None = None
+    provider: str = ""
+    metadata: dict = field(default_factory=dict)  # editable by the user: display data only
 
 
-def create_access_token(user_id: UUID) -> str:
-    now = datetime.now(timezone.utc)
-    payload = {
-        "sub": str(user_id),
-        "typ": "access",
-        "iat": now,
-        "exp": now + timedelta(seconds=settings.ACCESS_TOKEN_EXPIRE_SECONDS),
-    }
-    return jwt.encode(payload, settings.JWT_SECRET, algorithm=ALGORITHM)
+def _issuer() -> str:
+    return f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1"
 
 
-def decode_access_token(token: str) -> UUID:
-    """Returns the id of the user the token was issued to."""
+@lru_cache
+def _jwks() -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(f"{_issuer()}/.well-known/jwks.json", cache_jwk_set=True, lifespan=600)
+
+
+def decode_access_token(token: str) -> TokenUser:
     try:
-        payload = jwt.decode(
+        key = _jwks().get_signing_key_from_jwt(token).key
+        claims = jwt.decode(
             token,
-            settings.JWT_SECRET,
-            algorithms=[ALGORITHM],
-            options={"require": ["exp", "sub"]},
+            key,
+            algorithms=["ES256", "RS256"],
+            audience="authenticated",
+            issuer=_issuer(),
+            options={"require": ["exp", "iss", "aud", "sub"]},
         )
-        if payload.get("typ") != "access":
-            raise jwt.InvalidTokenError("wrong token type")
-        return UUID(payload["sub"])
+        if claims.get("is_anonymous"):
+            raise jwt.InvalidTokenError("anonymous user")
+        return TokenUser(
+            id=UUID(claims["sub"]),
+            email=claims.get("email") or None,
+            provider=(claims.get("app_metadata") or {}).get("provider", ""),
+            metadata=claims.get("user_metadata") or {},
+        )
+    except jwt.PyJWKClientConnectionError:
+        raise HTTPException(status_code=503, detail="internal")
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="token_expired")
     except (jwt.PyJWTError, ValueError):
         raise HTTPException(status_code=401, detail="unauthorized")
-
-
-def new_refresh_token() -> str:
-    return secrets.token_urlsafe(48)
-
-
-def hash_token(token: str) -> str:
-    # 384 random bits, so a plain SHA-256 is enough
-    return hashlib.sha256(token.encode()).hexdigest()

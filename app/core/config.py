@@ -1,7 +1,6 @@
 from functools import lru_cache
 from typing import List
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,29 +19,17 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
-    # Tokens
-    JWT_SECRET: str = Field(min_length=32)
-    ACCESS_TOKEN_EXPIRE_SECONDS: int = 900
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 60
+    # Supabase Auth
+    SUPABASE_URL: str
+    SUPABASE_SECRET_KEY: str  # server only: used to delete accounts
 
-    # Sign-in requests allowed per minute from one IP
+    # Session requests allowed per minute from one IP
     AUTH_RATE_LIMIT_PER_MINUTE: int = 10
 
     # Encrypts the Apple refresh token before it is stored
     ENCRYPTION_KEY: str = ""
 
-    # Google
-    GOOGLE_CLIENT_IDS_STR: str = ""
-
-    @property
-    def GOOGLE_CLIENT_IDS(self) -> List[str]:
-        return _split(self.GOOGLE_CLIENT_IDS_STR)
-
-    # Facebook
-    FACEBOOK_APP_ID: str = ""
-    FACEBOOK_APP_SECRET: str = ""
-
-    # Apple
+    # Apple (only needed to revoke access when an account is deleted)
     APPLE_BUNDLE_ID: str = "com.hikmahx.myduacollection"
     APPLE_TEAM_ID: str = ""
     APPLE_KEY_ID: str = ""
