@@ -46,6 +46,7 @@ Why the session pooler: the direct connection is IPv6 only, and the session pool
 | `ENCRYPTION_KEY` | Fernet key that encrypts the Apple refresh token |
 | `APPLE_BUNDLE_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Apple token revocation; the key is the `.p8` contents with `\n` for line breaks |
 | `AUTH_RATE_LIMIT_PER_MINUTE` | Max session requests per IP per minute (10) |
+| `FORWARDED_ALLOW_IPS` | Proxy IPs that uvicorn trusts for the client's IP (see Rate limits) |
 | `ALLOWED_ORIGINS_STR` | Comma-separated browser origins for CORS |
 | `APP_NAME`, `DEBUG` | Optional |
 
@@ -106,7 +107,7 @@ All routes live under `/api`.
 
 ## Rate limits
 
-`POST /auth/session` is limited per IP. Sign-in and refresh limits are set in Supabase. The counters are in memory. Behind a proxy, start uvicorn with `--proxy-headers`.
+`POST /auth/session` is limited per IP. Sign-in and refresh limits are set in Supabase. The counters are in memory. Behind a proxy, set `FORWARDED_ALLOW_IPS` to the proxy's IP, or every user shares the proxy's limit. Use `*` only if the server can't be reached except through the proxy, and note that the client can then fake its IP if the proxy passes on a forwarded header the client sent. Uvicorn reads this from the real environment (your host's settings or `docker run --env-file`), not from `.env` when you run `uvicorn` directly.
 
 ## User codes
 

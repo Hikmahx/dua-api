@@ -38,10 +38,11 @@ def update_user(db: Session, user: User, body: UpdateUserRequest) -> User:
 def reset_user_code(db: Session, user: User) -> str:
     """Makes a new code from the current name. The old one stops working at once."""
     for _ in range(10):  # tries again if the code is already taken
-        user.user_code = generate_user_code(user.first_name, user.last_name)
+        code = generate_user_code(user.first_name, user.last_name)
         try:
+            # assigned inside: begin_nested() flushes pending changes before the savepoint starts
             with db.begin_nested():
-                db.flush()
+                user.user_code = code
         except IntegrityError:
             continue
         return user.user_code

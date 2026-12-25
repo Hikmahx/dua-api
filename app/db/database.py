@@ -1,7 +1,9 @@
 from contextlib import contextmanager
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy import create_engine, text
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
 
@@ -41,22 +43,14 @@ def get_db():
 
 
 def get_db_dependency():
-    """
-    The same as get_db, written for Depends().
-
-    Usage:
-        def read_items(db: Session = Depends(get_db_dependency)):
-            ...
-    """
-    db = SessionLocal()
-    try:
+    """get_db written for FastAPI. Routes use it through DbSession."""
+    with get_db() as db:
         yield db
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    finally:
-        db.close()
+
+
+# scope="function" commits before the reply is sent, so a failed commit is never reported as success.
+# Always use this alias: mixing scopes would give one request two sessions.
+DbSession = Annotated[Session, Depends(get_db_dependency, scope="function")]
 
 
 def init_db():

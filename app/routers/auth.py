@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimit
 from app.core.security import TokenUser
-from app.db.database import get_db_dependency
+from app.db.database import DbSession
 from app.dependencies import get_current_user, get_token_user
 from app.models.user import User
 from app.schemas.auth import SessionRequest, SessionResponse
@@ -27,7 +26,7 @@ def get_logged_in_user(user: User = Depends(get_current_user)):
              dependencies=[Depends(auth_limit)])
 def start_session(
     body: SessionRequest,
+    db: DbSession,
     token: TokenUser = Depends(get_token_user),
-    db: Session = Depends(get_db_dependency),
 ):
     return auth_service.start_session(db, token, body)

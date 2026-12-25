@@ -2,10 +2,9 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
 
 from app.core.security import TokenUser, decode_access_token
-from app.db.database import get_db_dependency
+from app.db.database import DbSession
 from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)  # a missing token then uses our own error
@@ -21,8 +20,8 @@ def get_token_user(
 
 
 def get_current_user(
+    db: DbSession,
     token: TokenUser = Depends(get_token_user),
-    db: Session = Depends(get_db_dependency),
 ) -> User:
     """
     Returns the profile of the signed-in person.
