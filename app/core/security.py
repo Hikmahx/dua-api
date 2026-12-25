@@ -8,6 +8,10 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 settings = get_settings()
 
 
@@ -37,6 +41,7 @@ def decode_access_token(token: str) -> TokenUser:
             algorithms=["ES256", "RS256"],
             audience="authenticated",
             issuer=_issuer(),
+            leeway=30,  # seconds
             options={"require": ["exp", "iss", "aud", "sub"]},
         )
         if claims.get("is_anonymous"):
@@ -50,6 +55,8 @@ def decode_access_token(token: str) -> TokenUser:
     except jwt.PyJWKClientConnectionError:
         raise HTTPException(status_code=503, detail="internal")
     except jwt.ExpiredSignatureError:
+        logger.warning("Token rejected: expired")
         raise HTTPException(status_code=401, detail="token_expired")
-    except (jwt.PyJWTError, ValueError):
+    except (jwt.PyJWTError, ValueError) as error:
+        logger.warning("Token rejected: %r", error)
         raise HTTPException(status_code=401, detail="unauthorized")
