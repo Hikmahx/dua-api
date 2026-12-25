@@ -39,8 +39,10 @@ class Avatar(CamelModel):
     shirt: str = Field(pattern=HEX_COLOR)
     cap: str = Field(pattern=HEX_COLOR)
     hijab: str = Field(pattern=HEX_COLOR)
-    undercap: bool = False  # female only: the under-cap
+    undercap: bool = False  # female only: the undercap
     niqab: bool = False  # female only: the face cover
+    beard: Literal["none", "stubble", "fade", "goatee", "full", "long"] = "none"  # male only
+    moustache: bool = False  # male only
 
 
 class UpdateUserRequest(CamelModel):
