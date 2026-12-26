@@ -71,7 +71,8 @@ app/
 ├── db/
 │   └── database.py         Engine, session, init_db
 ├── models/
-│   └── user.py
+│   ├── user.py
+│   └── library.py          Synced duas, collections, favorites, change counter
 ├── schemas/
 │   ├── base.py
 │   ├── auth.py
@@ -85,6 +86,10 @@ app/
 ```
 
 Tables are created on startup by `init_db()`. It only creates missing tables, so when you change an existing table later, alter it in the Supabase SQL editor.
+
+## Library tables
+
+`duas`, `collections`, `favorites` and `user_counters` are keyed by owner and deleted with the user. Built-in duas are not stored: their ids are plain text. The sync endpoints are not built yet.
 
 ## How auth works
 
