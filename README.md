@@ -73,7 +73,7 @@ app/
 │   └── database.py         Engine, session, init_db
 ├── models/
 │   ├── user.py
-│   └── library.py          Synced duas, collections, favorites, change counter
+│   └── library.py          Synced duas, collections, favorites, sync numbers
 ├── schemas/
 │   ├── base.py
 │   ├── auth.py
@@ -90,9 +90,94 @@ app/
 
 Tables are created on startup by `init_db()`. It only creates missing tables, so when you change an existing table later, alter it in the Supabase SQL editor.
 
-## Library tables
+## Library sync
 
-`duas`, `collections`, `favorites` and `user_counters` are keyed by owner and deleted with the user. Built-in duas are not stored: their ids are plain text. Pushing changes works; pulling them (`GET /library`) is not built yet.
+The app works offline and keeps everything on the phone. Sync keeps a copy on the server, so your other phones can get it.
+
+Only your own and received duas, your collections and your favorites are synced. Built-in duas stay in the app, so the server only stores their ids.
+
+**Built so far:** phones can send changes (`POST /api/library/batch`). Downloading them (`GET /api/library`) is not built yet.
+
+### How a request moves through the code
+
+| Step | File | What it does |
+|---|---|---|
+| 1. Route | `routers/library.py` | Receives the request, checks the size and who is signed in |
+| 2. Schema | `schemas/library.py` | Describes what the request must look like. Anything else is rejected |
+| 3. Service | `services/library.py` | Decides what to save |
+| 4. Model | `models/library.py` | Describes the database tables. Each class is a table |
+
+### Tables
+
+| Table | One row is |
+|---|---|
+| `duas` | one dua a user added or received |
+| `collections` | one collection, with its dua ids in order |
+| `favorites` | a user's whole favorites list |
+| `sync_numbers` | a user's sync number |
+
+Deleting a user deletes their rows. A deleted dua or collection keeps an empty row marked `deleted_at`, so other phones can learn about it.
+
+### Sending changes
+
+The phone sends a list of **operations**. Each one is a single change:
+
+| Field | Meaning |
+|---|---|
+| `op` | `put` (create or replace) or `delete` |
+| `type` | `dua`, `collection` or `favorites` |
+| `id` | which dua or collection. Favorites has none |
+| `data` | the item itself (`put` only) |
+| `deletedAt` | when it was deleted (`delete` only) |
+
+```json
+{ "operations": [
+  { "op": "delete", "type": "collection", "id": "user-abc", "deletedAt": "2026-12-26T10:00:00Z" },
+  { "op": "put", "type": "dua", "id": "dua-abc", "data": {
+      "title": "For ease", "arabicText": "...", "translations": { "en": "..." },
+      "origin": "manual", "updatedAt": "2026-12-26T10:00:00Z" } },
+  { "op": "put", "type": "collection", "id": "user-def", "data": {
+      "name": "Morning", "iconKey": "sun", "isUserCreated": true,
+      "duaIds": ["dua-abc", "1"], "updatedAt": "2026-12-26T10:00:00Z" } },
+  { "op": "put", "type": "favorites", "data": {
+      "duaIds": ["1"], "updatedAt": "2026-12-26T10:00:00Z" } }
+] }
+```
+
+### What `data` holds
+
+| For | Required | Optional |
+|---|---|---|
+| dua | `title`, `arabicText`, `translations`, `origin`, `updatedAt` | `transliteration`, `tags`, `source` with `reference`, `info`, `repeat`, `sharedBy` |
+| collection | `name`, `iconKey`, `isUserCreated`, `duaIds`, `updatedAt` | `sharedBy` |
+| favorites | `duaIds`, `updatedAt` | |
+
+### The reply
+
+```json
+{ "results": [{ "type": "dua", "id": "dua-abc", "status": "applied" }], "cursor": "7" }
+```
+
+- `applied`: saved.
+- `superseded`: the server's copy is different and wins. It is in `current`, and the phone should use it.
+- `cursor`: the user's sync number after this request. It goes up by one each time. Later the phone will ask `GET /library` for changes after the number it last **downloaded**. It must not use the number from this reply for that, or it could skip another phone's changes.
+
+### Rules
+
+- The newest change wins. On a tie the server wins, and a time in the future counts as now.
+- All operations are saved, or none.
+- A collection name already in use is saved as "Name (2)".
+- Operations run in order: send deletes first, then duas, collections and favorites.
+
+### Errors
+
+| Status | Code | What happened |
+|---|---|---|
+| 401 | `unauthorized` | Not signed in |
+| 413 | `payload_too_large` | The request is over 1 MB |
+| 422 | `validation_failed` | Something is missing or wrong, or there are more than 100 operations |
+
+On any error nothing is saved. The changes stay on the phone. A request that is too big will fail every time it is sent unchanged, so the app must split it into smaller requests.
 
 ## How auth works
 
@@ -113,26 +198,6 @@ All routes live under `/api`.
 - `DELETE /users/{user_id}` deletes the profile and the Supabase auth user
 - `POST /library/batch` saves a phone's changes (see below)
 - `GET /health`, `GET /health/db`
-
-## Pushing changes
-
-```json
-{ "operations": [
-  { "op": "delete", "type": "collection", "id": "user-abc", "deletedAt": "2026-12-26T10:00:00Z" },
-  { "op": "put", "type": "dua", "id": "dua-abc", "data": { "title": "...", "arabicText": "...", "translations": { "en": "..." }, "origin": "manual", "updatedAt": "2026-12-26T10:00:00Z" } },
-  { "op": "put", "type": "collection", "id": "user-def", "data": { "name": "Morning", "iconKey": "sun", "isUserCreated": true, "duaIds": ["dua-abc", "1"], "updatedAt": "2026-12-26T10:00:00Z" } },
-  { "op": "put", "type": "favorites", "data": { "duaIds": ["1"], "updatedAt": "2026-12-26T10:00:00Z" } }
-] }
-```
-
-The reply is `{ "results": [{ "type", "id", "status", "current" }], "cursor" }`.
-
-- All operations are saved, or none. One invalid item answers 422 and saves nothing.
-- The latest change wins, and a tie goes to the server. `superseded` means: replace the phone's copy with `current`.
-- A collection name that is already used is saved as "Name (2)" and returned as `superseded`.
-- A time in the future is treated as the time the request arrived.
-- Operations run in order, so send deletes first, then duas, collections and favorites.
-- At most 100 operations and 1 MB per request. A bigger first sync must be split.
 
 ## Rate limits
 
