@@ -94,7 +94,7 @@ Tables are created on startup by `init_db()`. It only creates missing tables, so
 
 The app works offline and keeps everything on the phone. Sync keeps a copy on the server, so your other phones can get it.
 
-Only your own and received duas, your collections and your favorites are synced. Built-in duas stay in the app, so the server only stores their ids.
+Your own and received duas, your collections, your favorites and your Dua journal are synced. Built-in duas stay in the app, so the server only stores their ids.
 
 Phones send changes with `POST /api/library/batch` and download them with `GET /api/library`. The app is not connected to either yet.
 
@@ -114,6 +114,9 @@ Phones send changes with `POST /api/library/batch` and download them with `GET /
 | `duas` | one dua a user added or received |
 | `collections` | one collection, with its dua ids in order |
 | `favorites` | a user's whole favorites list |
+| `journal_lists` | one journal list: its name and the order of its duas |
+| `journal_duas` | one dua written in a list |
+| `journal_order` | the order of a user's journal lists |
 | `sync_numbers` | a user's sync number |
 
 Deleting a user deletes their rows. A deleted dua or collection keeps an empty row marked `deleted_at`, so other phones can learn about it.
@@ -125,8 +128,8 @@ The phone sends a list of **operations**. Each one is a single change:
 | Field | Meaning |
 |---|---|
 | `op` | `put` (create or replace) or `delete` |
-| `type` | `dua`, `collection` or `favorites` |
-| `id` | which dua or collection. Favorites has none |
+| `type` | `dua`, `collection`, `favorites`, `journalList`, `journalDua` or `journalOrder` |
+| `id` | which item. `favorites` and `journalOrder` have none |
 | `data` | the item itself (`put` only) |
 | `deletedAt` | when it was deleted (`delete` only) |
 
@@ -151,6 +154,9 @@ The phone sends a list of **operations**. Each one is a single change:
 | dua | `title`, `arabicText`, `translations`, `origin`, `updatedAt` | `transliteration`, `tags`, `source` with `reference`, `info`, `repeat`, `sharedBy` |
 | collection | `name`, `iconKey`, `isUserCreated`, `duaIds`, `updatedAt` | `sharedBy` |
 | favorites | `duaIds`, `updatedAt` | |
+| journalList | `name` or `nameKey`, `updatedAt` | `duaIds`, `sharedBy` |
+| journalDua | `listId`, `text`, `updatedAt` | |
+| journalOrder | `listIds`, `updatedAt` | |
 
 ### The reply
 
@@ -183,6 +189,7 @@ A reply looks like this:
 ```
 
 - The phone saves `cursor` and sends it as `since` next time.
+- The journal comes back as `journalLists`, `journalDuas` and `journalOrder`, with its deletes in `deleted`.
 - `full: true` means this is everything, so it replaces the phone's synced data. The delete lists are empty.
 - `favorites` is left out when it has not changed.
 - A dua in `deleted` must also be removed from the phone's favorites and collections.
@@ -191,8 +198,10 @@ A reply looks like this:
 
 - The newest change wins. On a tie the server wins, and a time in the future counts as now.
 - All operations are saved, or none.
-- A collection name already in use is saved as "Name (2)".
-- Operations run in order: send deletes first, then duas, collections and favorites.
+- A collection name already in use is saved as "Name (2)". Journal list names are saved as sent.
+- Each journal dua is saved on its own, so two phones adding to one list keep both. A list's `duaIds` may miss one, so the app must show it at the end.
+- Deleting a journal list deletes its duas. A dua sent later for that list is refused as `superseded`, unless the list was saved again after it was deleted.
+- Operations run in order: send deletes first, then duas, collections and favorites, then journal lists, journal duas and their order.
 
 ### Errors
 

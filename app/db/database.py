@@ -13,6 +13,7 @@ engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,  # drops stale connections before reuse
     echo=settings.DEBUG,  # logs all SQL when DEBUG is true
+    hide_parameters=True,  # keeps users' data out of logs and errors
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

@@ -58,3 +58,46 @@ class SyncNumber(Base):
 
     user_id    = _owner(primary_key=True)
     change_seq = Column(BigInteger, nullable=False, default=0)
+
+
+class JournalList(Base):
+    """A list of the Dua journal. Its duas are separate rows in journal_duas."""
+    __tablename__ = "journal_lists"
+    __table_args__ = (Index("ix_journal_lists_owner_change", "owner_id", "change_seq"),)
+
+    owner_id   = _owner(primary_key=True)
+    id         = Column(String(64), primary_key=True)
+    name       = Column(String(40))  # a list has a name, or a name_key when it is a pre-made one
+    name_key   = Column(String(64))
+    dua_ids    = Column(Json)  # the order of its duas
+    shared_by  = Column(Uuid)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+    deleted_at = Column(DateTime(timezone=True))
+    change_seq = Column(BigInteger, nullable=False)
+
+
+class JournalDua(Base):
+    """One dua the user wrote."""
+    __tablename__ = "journal_duas"
+    __table_args__ = (
+        Index("ix_journal_duas_owner_change", "owner_id", "change_seq"),
+        Index("ix_journal_duas_owner_list", "owner_id", "list_id"),
+    )
+
+    owner_id   = _owner(primary_key=True)
+    id         = Column(String(64), primary_key=True)
+    list_id    = Column(String(64))
+    text       = Column(String(500))  # empty once deleted, like list_id
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+    deleted_at = Column(DateTime(timezone=True))
+    change_seq = Column(BigInteger, nullable=False)
+
+
+class JournalOrder(Base):
+    """The order of a user's journal lists."""
+    __tablename__ = "journal_order"
+
+    owner_id   = _owner(primary_key=True)
+    list_ids   = Column(Json, nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+    change_seq = Column(BigInteger, nullable=False)

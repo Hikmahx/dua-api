@@ -109,14 +109,65 @@ class PutFavorites(CamelModel):
     data: FavoritesData
 
 
+class JournalListData(CamelModel):
+    name: Optional[text(200)] = None
+    name_key: Optional[str] = Field(default=None, pattern=r"^journal\.list\.[A-Za-z0-9_]{1,40}$")
+    dua_ids: IdList = []  # a list may be empty
+    shared_by: SharedBy = None
+    updated_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def check_name(self):
+        if self.name is not None:
+            self.name = " ".join(self.name.split())
+            if not 1 <= len(self.name) <= 40:
+                raise ValueError("name must be 1 to 40 characters")
+        elif self.name_key is None:
+            raise ValueError("a list needs a name or a nameKey")
+        return self
+
+
+class JournalDuaData(CamelModel):
+    list_id: ItemId
+    text: text(500)
+    updated_at: AwareDatetime
+
+
+class JournalOrderData(CamelModel):
+    list_ids: IdList
+    updated_at: AwareDatetime
+
+
+class PutJournalList(CamelModel):
+    op: Literal["put"]
+    type: Literal["journalList"]
+    id: ItemId
+    data: JournalListData
+
+
+class PutJournalDua(CamelModel):
+    op: Literal["put"]
+    type: Literal["journalDua"]
+    id: ItemId
+    data: JournalDuaData
+
+
+class PutJournalOrder(CamelModel):
+    op: Literal["put"]
+    type: Literal["journalOrder"]
+    data: JournalOrderData
+
+
 class Delete(CamelModel):
     op: Literal["delete"]
-    type: Literal["dua", "collection"]
+    type: Literal["dua", "collection", "journalList", "journalDua"]
     id: ItemId
     deleted_at: AwareDatetime
 
 
-Operation = Union[PutDua, PutCollection, PutFavorites, Delete]
+Operation = Union[
+    PutDua, PutCollection, PutFavorites, PutJournalList, PutJournalDua, PutJournalOrder, Delete
+]
 
 
 class BatchRequest(CamelModel):
@@ -138,6 +189,8 @@ class BatchResponse(CamelModel):
 class Deleted(CamelModel):
     duas: list[dict] = []  # each is {id, deletedAt}
     collections: list[dict] = []
+    journal_lists: list[dict] = []
+    journal_duas: list[dict] = []
 
 
 class LibraryResponse(CamelModel):
@@ -146,4 +199,7 @@ class LibraryResponse(CamelModel):
     duas: list[dict]
     collections: list[dict]
     favorites: Optional[dict] = None  # missing when it has not changed
+    journal_lists: list[dict]
+    journal_duas: list[dict]
+    journal_order: Optional[dict] = None  # missing when it has not changed
     deleted: Deleted
