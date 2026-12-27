@@ -85,7 +85,7 @@ app/
     ├── apple.py            Apple token revocation
     ├── supabase_admin.py   Deletes auth users
     ├── user_code.py        User code rules
-    └── library.py          Applies a batch of library changes
+    └── library.py          Saves and returns library changes
 ```
 
 Tables are created on startup by `init_db()`. It only creates missing tables, so when you change an existing table later, alter it in the Supabase SQL editor.
@@ -96,7 +96,7 @@ The app works offline and keeps everything on the phone. Sync keeps a copy on th
 
 Only your own and received duas, your collections and your favorites are synced. Built-in duas stay in the app, so the server only stores their ids.
 
-**Built so far:** phones can send changes (`POST /api/library/batch`). Downloading them (`GET /api/library`) is not built yet.
+Phones send changes with `POST /api/library/batch` and download them with `GET /api/library`. The app is not connected to either yet.
 
 ### How a request moves through the code
 
@@ -104,7 +104,7 @@ Only your own and received duas, your collections and your favorites are synced.
 |---|---|---|
 | 1. Route | `routers/library.py` | Receives the request, checks the size and who is signed in |
 | 2. Schema | `schemas/library.py` | Describes what the request must look like. Anything else is rejected |
-| 3. Service | `services/library.py` | Decides what to save |
+| 3. Service | `services/library.py` | Decides what to save or return |
 | 4. Model | `models/library.py` | Describes the database tables. Each class is a table |
 
 ### Tables
@@ -160,7 +160,32 @@ The phone sends a list of **operations**. Each one is a single change:
 
 - `applied`: saved.
 - `superseded`: the server's copy is different and wins. It is in `current`, and the phone should use it.
-- `cursor`: the user's sync number after this request. It goes up by one each time. Later the phone will ask `GET /library` for changes after the number it last **downloaded**. It must not use the number from this reply for that, or it could skip another phone's changes.
+- `cursor`: the user's sync number after this request. It goes up by one each time. Do not save this one for downloading, or the phone could skip another phone's changes. Save the cursor from `GET /library` instead.
+
+### Downloading changes
+
+One path, with an optional `since`:
+
+| Request | You get | When the app uses it |
+|---|---|---|
+| `GET /api/library` | everything | a new phone, a reinstall, or your first sign-in on another phone |
+| `GET /api/library?since=7` | only what changed after sync number 7 | every other sync, such as opening the app |
+
+The app sends `since` if it has a saved `cursor`, and leaves it off if it doesn't.
+
+A reply looks like this:
+
+```json
+{ "cursor": "9", "full": false,
+  "duas": [], "collections": [],
+  "favorites": { "duaIds": ["1"], "updatedAt": "2026-12-26T10:00:00.000Z" },
+  "deleted": { "duas": [{ "id": "dua-abc", "deletedAt": "2026-12-26T11:00:00.000Z" }], "collections": [] } }
+```
+
+- The phone saves `cursor` and sends it as `since` next time.
+- `full: true` means this is everything, so it replaces the phone's synced data. The delete lists are empty.
+- `favorites` is left out when it has not changed.
+- A dua in `deleted` must also be removed from the phone's favorites and collections.
 
 ### Rules
 
@@ -196,7 +221,8 @@ All routes live under `/api`.
 - `PATCH /users/{user_id}` edits the profile
 - `POST /users/{user_id}/user-code/reset` makes a new user code
 - `DELETE /users/{user_id}` deletes the profile and the Supabase auth user
-- `POST /library/batch` saves a phone's changes (see below)
+- `GET /library?since=` returns what changed (see Library sync)
+- `POST /library/batch` saves a phone's changes
 - `GET /health`, `GET /health/db`
 
 ## Rate limits

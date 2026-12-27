@@ -1,6 +1,6 @@
 """
-Saves a batch of library changes. Everything happens in the request's one transaction.
-The latest change wins, and a tie goes to the server.
+The synced library: saves a batch of changes, and returns what changed. Each request is one transaction.
+When saving, the latest change wins, and a tie goes to the server.
 """
 from datetime import datetime, timezone
 
@@ -144,3 +144,39 @@ def apply_batch(db: Session, user_id, operations: list) -> dict:
         results.append(_apply(db, user_id, operation, seq, now))
         db.flush()  # later operations in the batch must see this one
     return {"results": results, "cursor": str(seq)}
+
+
+def get_changes(db: Session, user_id, since: int | None) -> dict:
+    """Everything when there is no `since`, otherwise the rows stamped after that sync number."""
+    # a shared lock: a push cannot save halfway through this read
+    latest = db.scalar(
+        select(SyncNumber.change_seq).where(SyncNumber.user_id == user_id).with_for_update(read=True)
+    ) or 0
+    # a number the server never gave out (a reset database, say) also gets everything
+    full = since is None or since > latest
+    after = 0 if full else since
+
+    changed = {"dua": [], "collection": []}
+    deleted = {"duas": [], "collections": []}
+    for kind, model in MODELS.items():
+        rows = db.scalars(
+            select(model)
+            .where(model.owner_id == user_id, model.change_seq > after)
+            .order_by(model.change_seq, model.id)
+        )
+        for row in rows:
+            if not row.deleted_at:
+                changed[kind].append(_current(kind, row))
+            elif not full:  # a full reply replaces the phone's copy, so it needs no delete list
+                deleted[f"{kind}s"].append(_current(kind, row))
+
+    favorites = db.get(Favorites, user_id)
+    return {
+        "cursor": str(latest),
+        "full": full,
+        "duas": changed["dua"],
+        "collections": changed["collection"],
+        "favorites": _current("favorites", favorites) if favorites and favorites.change_seq > after else None,
+        "deleted": deleted,
+    }
+

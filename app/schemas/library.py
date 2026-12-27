@@ -1,5 +1,5 @@
 """
-What POST /library/batch accepts. The limits are never tighter than the app's own forms:
+What POST /library/batch accepts and GET /library returns. The limits are never tighter than the app's own forms:
 a rejected item rejects the whole batch, which would leave that phone unable to sync.
 """
 import re
@@ -133,3 +133,17 @@ class OperationResult(CamelModel):
 class BatchResponse(CamelModel):
     results: list[OperationResult]
     cursor: str
+
+
+class Deleted(CamelModel):
+    duas: list[dict] = []  # each is {id, deletedAt}
+    collections: list[dict] = []
+
+
+class LibraryResponse(CamelModel):
+    cursor: str
+    full: bool  # True: this is the whole library, not only what changed
+    duas: list[dict]
+    collections: list[dict]
+    favorites: Optional[dict] = None  # missing when it has not changed
+    deleted: Deleted
