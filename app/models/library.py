@@ -1,6 +1,6 @@
 """
 The synced library. Ids come from the device, so they are unique per owner, not globally.
-change_seq is the value of the owner's counter when the row last changed: GET /library?since= reads it.
+change_seq is the value of the owner's sync number when the row last changed: GET /library?since= reads it.
 Every table goes with its user (ON DELETE CASCADE).
 """
 from sqlalchemy import JSON, BigInteger, Column, DateTime, ForeignKey, Index, String, Uuid
@@ -52,9 +52,9 @@ class Favorites(Base):
     change_seq = Column(BigInteger, nullable=False)
 
 
-class UserCounter(Base):
-    """The sync cursor source. A push locks this row, so a user's syncs take turns."""
-    __tablename__ = "user_counters"
+class SyncNumber(Base):
+    """Each user's latest sync number (sent to the app as the cursor). A push locks this row, so a user's syncs take turns."""
+    __tablename__ = "sync_numbers"
 
     user_id    = _owner(primary_key=True)
     change_seq = Column(BigInteger, nullable=False, default=0)

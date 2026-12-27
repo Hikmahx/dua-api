@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models.library import Collection, Dua, Favorites, UserCounter
+from app.models.library import Collection, Dua, Favorites, SyncNumber
 from app.schemas.library import Delete, PutDua, PutFavorites
 
 # The tags the app can show (see lib/rich-text.ts). Everything else, and every attribute, is removed
@@ -24,16 +24,16 @@ def _iso(value: datetime) -> str:
 
 def next_change_seq(db: Session, user_id) -> int:
     """
-    Adds 1 to the user's counter, creating it on the first sync. The row stays locked until the
+    Adds 1 to the user's sync number, creating the row on the first sync. The row stays locked until the
     transaction ends, so two syncs from one user run one after the other.
     """
     statement = (
-        insert(UserCounter)
+        insert(SyncNumber)
         .values(user_id=user_id, change_seq=1)
         .on_conflict_do_update(
-            index_elements=[UserCounter.user_id], set_={"change_seq": UserCounter.change_seq + 1}
+            index_elements=[SyncNumber.user_id], set_={"change_seq": SyncNumber.change_seq + 1}
         )
-        .returning(UserCounter.change_seq)
+        .returning(SyncNumber.change_seq)
     )
     return db.execute(statement).scalar_one()
 
