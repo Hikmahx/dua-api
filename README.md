@@ -62,6 +62,7 @@ app/
 ├── routers/
 │   ├── auth.py             /api/auth
 │   ├── users.py            /api/users
+│   ├── library.py          /api/library
 │   └── health.py           /api/health
 ├── core/
 │   ├── config.py           Settings from .env
@@ -76,20 +77,22 @@ app/
 ├── schemas/
 │   ├── base.py
 │   ├── auth.py
+│   ├── library.py          What a sync push accepts
 │   └── user.py
 └── services/
     ├── auth.py             Creates the profile
     ├── user.py             Edit profile, reset user code, delete account
     ├── apple.py            Apple token revocation
     ├── supabase_admin.py   Deletes auth users
-    └── user_code.py        User code rules
+    ├── user_code.py        User code rules
+    └── library.py          Applies a batch of library changes
 ```
 
 Tables are created on startup by `init_db()`. It only creates missing tables, so when you change an existing table later, alter it in the Supabase SQL editor.
 
 ## Library tables
 
-`duas`, `collections`, `favorites` and `user_counters` are keyed by owner and deleted with the user. Built-in duas are not stored: their ids are plain text. The sync endpoints are not built yet.
+`duas`, `collections`, `favorites` and `user_counters` are keyed by owner and deleted with the user. Built-in duas are not stored: their ids are plain text. Pushing changes works; pulling them (`GET /library`) is not built yet.
 
 ## How auth works
 
@@ -108,7 +111,28 @@ All routes live under `/api`.
 - `PATCH /users/{user_id}` edits the profile
 - `POST /users/{user_id}/user-code/reset` makes a new user code
 - `DELETE /users/{user_id}` deletes the profile and the Supabase auth user
+- `POST /library/batch` saves a phone's changes (see below)
 - `GET /health`, `GET /health/db`
+
+## Pushing changes
+
+```json
+{ "operations": [
+  { "op": "delete", "type": "collection", "id": "user-abc", "deletedAt": "2026-12-26T10:00:00Z" },
+  { "op": "put", "type": "dua", "id": "dua-abc", "data": { "title": "...", "arabicText": "...", "translations": { "en": "..." }, "origin": "manual", "updatedAt": "2026-12-26T10:00:00Z" } },
+  { "op": "put", "type": "collection", "id": "user-def", "data": { "name": "Morning", "iconKey": "sun", "isUserCreated": true, "duaIds": ["dua-abc", "1"], "updatedAt": "2026-12-26T10:00:00Z" } },
+  { "op": "put", "type": "favorites", "data": { "duaIds": ["1"], "updatedAt": "2026-12-26T10:00:00Z" } }
+] }
+```
+
+The reply is `{ "results": [{ "type", "id", "status", "current" }], "cursor" }`.
+
+- All operations are saved, or none. One invalid item answers 422 and saves nothing.
+- The latest change wins, and a tie goes to the server. `superseded` means: replace the phone's copy with `current`.
+- A collection name that is already used is saved as "Name (2)" and returned as `superseded`.
+- A time in the future is treated as the time the request arrived.
+- Operations run in order, so send deletes first, then duas, collections and favorites.
+- At most 100 operations and 1 MB per request. A bigger first sync must be split.
 
 ## Rate limits
 

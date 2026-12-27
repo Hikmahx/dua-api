@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import get_settings
 from app.db.database import init_db
-from app.routers import auth, health, users
+from app.routers import auth, health, library, users
 
 settings = get_settings()
 
@@ -61,6 +61,7 @@ async def validation_error(_: Request, exc: RequestValidationError):
 app.include_router(health.router, prefix="/api/health", tags=["Health"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(users.router, prefix="/api/users", tags=["Users"])
+app.include_router(library.router, prefix="/api/library", tags=["Library"])
 
 
 @app.get("/")

@@ -13,4 +13,7 @@ httpx==0.28.1
 cryptography>=43.0.0
 email-validator==2.4.0
 
+# Cleans the HTML in a dua's info
+nh3==0.3.0
+
 python-dotenv==1.2.2
