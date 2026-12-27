@@ -18,7 +18,8 @@ from app.models.library import (
     JournalOrder,
     SyncNumber,
 )
-from app.schemas.library import Delete
+from app.schemas.library import AcceptShare, Delete
+from app.services import share as share_service
 
 # The tags the app can show (see lib/rich-text.ts). Everything else, and every attribute, is removed
 INFO_TAGS = {"p", "div", "br", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "b", "strong", "i", "em"}
@@ -194,8 +195,14 @@ def apply_batch(db: Session, user_id, operations: list) -> dict:
     seq = next_change_seq(db, user_id)  # first, so the lock covers everything below
     now = datetime.now(timezone.utc)
     results = []
+    # who the items in this batch were received from, which accepting a share needs
+    senders = {getattr(getattr(op, "data", None), "shared_by", None) for op in operations}
     for operation in operations:
-        results.append(_apply(db, user_id, operation, seq, now))
+        if isinstance(operation, AcceptShare):
+            share_service.accept_in_batch(db, user_id, operation.share_id, senders)
+            results.append({"type": "share", "id": str(operation.share_id), "status": "applied"})
+        else:
+            results.append(_apply(db, user_id, operation, seq, now))
         db.flush()  # later operations in the batch must see this one
     return {"results": results, "cursor": str(seq)}
 

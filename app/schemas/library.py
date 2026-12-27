@@ -165,8 +165,14 @@ class Delete(CamelModel):
     deleted_at: AwareDatetime
 
 
+class AcceptShare(CamelModel):
+    """Sent together with the puts that save the received copy."""
+    op: Literal["acceptShare"]
+    share_id: UUID
+
+
 Operation = Union[
-    PutDua, PutCollection, PutFavorites, PutJournalList, PutJournalDua, PutJournalOrder, Delete
+    PutDua, PutCollection, PutFavorites, PutJournalList, PutJournalDua, PutJournalOrder, Delete, AcceptShare
 ]
 
 

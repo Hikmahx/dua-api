@@ -64,6 +64,7 @@ app/
 │   ├── users.py            /api/users
 │   ├── library.py          /api/library
 │   ├── kindred.py          /api/kindred
+│   ├── shares.py           /api/shares
 │   └── health.py           /api/health
 ├── core/
 │   ├── config.py           Settings from .env
@@ -75,17 +76,20 @@ app/
 ├── models/
 │   ├── user.py
 │   ├── kindred.py          Saved people
+│   ├── share.py            Things sent between users
 │   └── library.py          Synced duas, collections, favorites, sync numbers
 ├── schemas/
 │   ├── base.py
 │   ├── auth.py
 │   ├── library.py          What a sync push accepts
 │   ├── kindred.py          What other people can see of you
+│   ├── share.py            What a share request and reply hold
 │   └── user.py
 └── services/
     ├── auth.py             Creates the profile
     ├── user.py             Edit profile, reset user code, delete account
     ├── kindred.py          Code lookup and saved people
+    ├── share.py            Sends, lists and answers shares
     ├── apple.py            Apple token revocation
     ├── supabase_admin.py   Deletes auth users
     ├── user_code.py        User code rules
@@ -243,6 +247,47 @@ Kindred are the people you save so you can share with them.
 | `user_not_found` | that account does not exist |
 | `rate_limited` | too many lookups |
 
+## Shares
+
+A share sends a copy of a dua, collection or journal list. Nothing is added to the other person's library until they accept.
+
+| Request | What it does | When the app uses it |
+|---|---|---|
+| `POST /api/shares` | sends to up to 50 people | the Send button |
+| `GET /api/shares/inbox` | shares waiting for you | opening the app, notifications |
+| `GET /api/shares/sent` | what you sent and the answers (`?status=accepted` to filter) | Sent shares, notifications |
+| `POST /api/shares/{share_id}/accept` | accepts a **journal list** | after the app saves the list |
+| `POST /api/shares/{share_id}/decline` | declines any share | Decline button |
+
+Sending:
+
+```json
+{ "type": "dua", "targetId": "dua-abc", "recipientIds": ["<user id>"] }
+```
+
+For `"type": "journal"`, also send `"journal": { "name": "Arafah", "duas": [{ "text": "..." }] }`.
+
+The reply lists the `shares` created and who was `skipped` (`self`, `already_pending` or `user_not_found`).
+
+**Accepting a dua or collection** happens in `POST /api/library/batch`, so the copy and the answer are saved together. Put `sharedBy` (the sender's id) and, for a dua, `"origin": "shared"` on the copy, and add:
+
+```json
+{ "op": "acceptShare", "shareId": "<share id>" }
+```
+
+- Duas and collections must be synced before they can be sent.
+- The copy is made when you send it. Editing or deleting yours later does not change it.
+- You can send 100 shares a day.
+- Both lists return 50 at a time. Send `nextCursor` back as `?cursor=` for more.
+- Deleting an account removes the shares it sent and received. Accepted copies stay.
+
+| Code | What happened |
+|---|---|
+| `target_not_found` | the dua or collection is not on the server |
+| `share_already_answered` | it was already accepted or declined |
+| `not_found` | that share was not sent to you |
+| `rate_limited` | you reached the daily limit |
+
 ## How auth works
 
 - The app signs in with Supabase Auth, which issues, refreshes and revokes the tokens.
@@ -262,6 +307,8 @@ All routes live under `/api`.
 - `DELETE /users/{user_id}` deletes the profile and the Supabase auth user
 - `GET /users/by-code/{code}` finds someone by their user code
 - `GET /kindred`, `PUT /kindred/{user_id}`, `DELETE /kindred/{user_id}` (see Kindred)
+- `POST /shares`, `GET /shares/inbox`, `GET /shares/sent` (see Shares)
+- `POST /shares/{share_id}/accept`, `POST /shares/{share_id}/decline`
 - `GET /library?since=` returns what changed (see Library sync)
 - `POST /library/batch` saves a phone's changes
 - `GET /health`, `GET /health/db`

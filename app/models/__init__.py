@@ -9,3 +9,4 @@ from app.models.library import (  # noqa: F401
     SyncNumber,
 )
 from app.models.kindred import Kindred  # noqa: F401
+from app.models.share import Share  # noqa: F401

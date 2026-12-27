@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import get_settings
 from app.db.database import init_db
-from app.routers import auth, health, kindred, library, users
+from app.routers import auth, health, kindred, library, shares, users
 
 settings = get_settings()
 
@@ -63,6 +63,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(users.router, prefix="/api/users", tags=["Users"])
 app.include_router(library.router, prefix="/api/library", tags=["Library"])
 app.include_router(kindred.router, prefix="/api/kindred", tags=["Kindred"])
+app.include_router(shares.router, prefix="/api/shares", tags=["Shares"])
 
 
 @app.get("/")
