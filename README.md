@@ -63,6 +63,7 @@ app/
 │   ├── auth.py             /api/auth
 │   ├── users.py            /api/users
 │   ├── library.py          /api/library
+│   ├── kindred.py          /api/kindred
 │   └── health.py           /api/health
 ├── core/
 │   ├── config.py           Settings from .env
@@ -73,15 +74,18 @@ app/
 │   └── database.py         Engine, session, init_db
 ├── models/
 │   ├── user.py
+│   ├── kindred.py          Saved people
 │   └── library.py          Synced duas, collections, favorites, sync numbers
 ├── schemas/
 │   ├── base.py
 │   ├── auth.py
 │   ├── library.py          What a sync push accepts
+│   ├── kindred.py          What other people can see of you
 │   └── user.py
 └── services/
     ├── auth.py             Creates the profile
     ├── user.py             Edit profile, reset user code, delete account
+    ├── kindred.py          Code lookup and saved people
     ├── apple.py            Apple token revocation
     ├── supabase_admin.py   Deletes auth users
     ├── user_code.py        User code rules
@@ -213,6 +217,32 @@ A reply looks like this:
 
 On any error nothing is saved. The changes stay on the phone. A request that is too big will fail every time it is sent unchanged, so the app must split it into smaller requests.
 
+## Kindred
+
+Kindred are the people you save so you can share with them.
+
+| Request | What it does | When the app uses it |
+|---|---|---|
+| `GET /api/users/by-code/{code}` | finds a person | someone gives you their code |
+| `GET /api/kindred` | your saved people, A to Z | the share sheet and Manage kindred |
+| `PUT /api/kindred/{user_id}` | saves a person or changes their groups | after a lookup, or editing groups |
+| `DELETE /api/kindred/{user_id}` | removes them | Manage kindred |
+
+`PUT` takes `{ "groups": ["family", "mosque"] }`. The groups are `family`, `friends`, `mosque` and `classmates`, and the list can be empty.
+
+- Saving is one way. If you save Sara, she does not get you in her kindred.
+- Nobody sees your email or user code. A lookup shows your first name, the first letter of your last name and your avatar. Saved people see your full last name.
+- Lookups are limited to 10 a minute and 100 a day for each user. The count is kept in memory, so it starts again when the server restarts.
+- Deleting an account removes it from everyone's kindred.
+
+| Code | What happened |
+|---|---|
+| `invalid_user_code` | the text cannot be a code |
+| `user_code_not_found` | no one has that code, or it is your own |
+| `cannot_add_self` | you tried to save yourself |
+| `user_not_found` | that account does not exist |
+| `rate_limited` | too many lookups |
+
 ## How auth works
 
 - The app signs in with Supabase Auth, which issues, refreshes and revokes the tokens.
@@ -230,6 +260,8 @@ All routes live under `/api`.
 - `PATCH /users/{user_id}` edits the profile
 - `POST /users/{user_id}/user-code/reset` makes a new user code
 - `DELETE /users/{user_id}` deletes the profile and the Supabase auth user
+- `GET /users/by-code/{code}` finds someone by their user code
+- `GET /kindred`, `PUT /kindred/{user_id}`, `DELETE /kindred/{user_id}` (see Kindred)
 - `GET /library?since=` returns what changed (see Library sync)
 - `POST /library/batch` saves a phone's changes
 - `GET /health`, `GET /health/db`

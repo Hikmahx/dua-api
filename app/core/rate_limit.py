@@ -7,7 +7,7 @@ from fastapi import HTTPException, Request
 
 class RateLimit:
     """
-    Allows `limit` requests per `window_seconds` from one IP.
+    Allows `limit` requests per `window_seconds` from one IP, or for any other key passed to `check`.
     Past that the API answers 429 rate_limited with a Retry-After header.
 
     Usage:

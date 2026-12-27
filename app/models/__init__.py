@@ -8,3 +8,4 @@ from app.models.library import (  # noqa: F401
     JournalOrder,
     SyncNumber,
 )
+from app.models.kindred import Kindred  # noqa: F401

@@ -52,7 +52,7 @@ def reset_user_code(db: Session, user: User) -> str:
 def delete_user(db: Session, user: User) -> None:
     """
     Deletes the user and everything tied to them.
-    The library tables cascade from users. Kindred and shares must do the same.
+    The library and kindred tables cascade from users. Shares must do the same.
     """
     # Apple needs its token revoked. If that fails, stop so the person can try again.
     if user.apple_refresh_token_enc:
