@@ -183,7 +183,7 @@ class BatchRequest(CamelModel):
 class OperationResult(CamelModel):
     type: str
     id: Optional[str] = None
-    status: Literal["applied", "superseded"]
+    status: Literal["applied", "superseded", "rejected"]  # rejected: only shares
     current: Optional[dict] = None  # the server's copy, when the app should use it instead of its own
 
 

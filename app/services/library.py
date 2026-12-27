@@ -199,8 +199,8 @@ def apply_batch(db: Session, user_id, operations: list) -> dict:
     senders = {getattr(getattr(op, "data", None), "shared_by", None) for op in operations}
     for operation in operations:
         if isinstance(operation, AcceptShare):
-            share_service.accept_in_batch(db, user_id, operation.share_id, senders)
-            results.append({"type": "share", "id": str(operation.share_id), "status": "applied"})
+            status = share_service.accept_in_batch(db, user_id, operation.share_id, senders)
+            results.append({"type": "share", "id": str(operation.share_id), "status": status})
         else:
             results.append(_apply(db, user_id, operation, seq, now))
         db.flush()  # later operations in the batch must see this one

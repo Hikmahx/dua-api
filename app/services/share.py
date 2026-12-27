@@ -11,6 +11,7 @@ from app.models.library import Collection, Dua
 from app.models.share import Share
 from app.models.user import User
 from app.schemas.share import CreateShareRequest
+from app.services.kindred import user_card
 
 SHARES_PER_DAY = 100
 
@@ -119,7 +120,7 @@ def inbox(db: Session, user: User, cursor: str | None, limit: int) -> dict:
         .where(Share.recipient_id == user.id, Share.status == "pending")
     )
     rows, next_cursor = _page(db, query, cursor, limit)
-    items = [{**_fields(share), "sender": sender, "snapshot": share.snapshot} for share, sender in rows]
+    items = [{**_fields(share), "sender": user_card(sender), "snapshot": share.snapshot} for share, sender in rows]
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -128,7 +129,7 @@ def sent(db: Session, user: User, status: str | None, cursor: str | None, limit:
     if status:
         query = query.where(Share.status == status)
     rows, next_cursor = _page(db, query, cursor, limit)
-    items = [{**_fields(share), "recipient": recipient} for share, recipient in rows]
+    items = [{**_fields(share), "recipient": user_card(recipient)} for share, recipient in rows]
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -163,11 +164,20 @@ def decline(db: Session, user: User, share_id) -> dict:
     return _fields(share)
 
 
-def accept_in_batch(db: Session, user_id, share_id, saved_senders: set) -> None:
-    """Called by POST /library/batch. `saved_senders` are the sharedBy ids of the items in that batch."""
-    share = _received(db, user_id, share_id)
+def accept_in_batch(db: Session, user_id, share_id, saved_senders: set) -> str:
+    """
+    Called by POST /library/batch. `saved_senders` are the sharedBy ids of the items in that batch.
+    A share that is gone or declined is "rejected", not an error: an error would stop the whole batch,
+    and the phone would fail to sync every time it tried again.
+    """
+    share = db.scalar(
+        select(Share).where(Share.id == share_id, Share.recipient_id == user_id).with_for_update()
+    )
+    if share is None or share.status == "declined":
+        return "rejected"
     if share.status == "accepted":
-        return  # the same batch sent again after a lost reply
+        return "applied"  # the same batch sent again after a lost reply
     if share.type == "journal" or share.sender_id not in saved_senders:
         raise HTTPException(status_code=422, detail="validation_failed")
     _answer(share, "accepted")
+    return "applied"

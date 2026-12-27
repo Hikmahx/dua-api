@@ -235,7 +235,7 @@ Kindred are the people you save so you can share with them.
 `PUT` takes `{ "groups": ["family", "mosque"] }`. The groups are `family`, `friends`, `mosque` and `classmates`, and the list can be empty.
 
 - Saving is one way. If you save Sara, she does not get you in her kindred.
-- Nobody sees your email or user code. A lookup shows your first name, the first letter of your last name and your avatar. Saved people see your full last name.
+- Nobody sees your email or user code. Others only see your first name, the first letter of your last name and your avatar.
 - Lookups are limited to 10 a minute and 100 a day for each user. The count is kept in memory, so it starts again when the server restarts.
 - Deleting an account removes it from everyone's kindred.
 
@@ -274,6 +274,8 @@ The reply lists the `shares` created and who was `skipped` (`self`, `already_pen
 ```json
 { "op": "acceptShare", "shareId": "<share id>" }
 ```
+
+If the share was declined or no longer exists, its result is `rejected`. The rest of the batch is still saved, including the copy.
 
 - Duas and collections must be synced before they can be sent.
 - The copy is made when you send it. Editing or deleting yours later does not change it.

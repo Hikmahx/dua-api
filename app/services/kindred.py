@@ -24,16 +24,21 @@ def find_by_code(db: Session, user: User, raw_code: str) -> dict:
     # your own code looks the same as an unknown one
     if found is None or found.id == user.id:
         raise HTTPException(status_code=404, detail="user_code_not_found")
+    return user_card(found)
+
+
+def user_card(user: User) -> dict:
+    """What one user may see of another."""
     return {
-        "id": found.id,
-        "first_name": found.first_name,
-        "last_initial": found.last_name[0].upper() if found.last_name else None,
-        "avatar": found.avatar,
+        "id": user.id,
+        "first_name": user.first_name,
+        "last_initial": user.last_name[0].upper() if user.last_name else None,
+        "avatar": user.avatar,
     }
 
 
 def _entry(row: Kindred, other: User) -> dict:
-    return {"user": other, "groups": row.groups, "created_at": row.created_at}
+    return {"user": user_card(other), "groups": row.groups, "created_at": row.created_at}
 
 
 def list_kindred(db: Session, user: User) -> dict:

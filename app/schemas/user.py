@@ -52,6 +52,13 @@ class UpdateUserRequest(CamelModel):
     email: Optional[EmailStr] = None
     avatar: Optional[Avatar] = None
 
+    @field_validator("avatar")
+    @classmethod
+    def check_avatar(cls, value):
+        if value is None:
+            raise ValueError("avatar cannot be empty")
+        return value
+
     @field_validator("first_name")
     @classmethod
     def check_first_name(cls, value):
