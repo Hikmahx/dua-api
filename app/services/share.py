@@ -11,7 +11,6 @@ from app.models.library import Collection, Dua
 from app.models.share import Share
 from app.models.user import User
 from app.schemas.share import CreateShareRequest
-from app.services.kindred import user_card
 
 SHARES_PER_DAY = 100
 
@@ -120,7 +119,7 @@ def inbox(db: Session, user: User, cursor: str | None, limit: int) -> dict:
         .where(Share.recipient_id == user.id, Share.status == "pending")
     )
     rows, next_cursor = _page(db, query, cursor, limit)
-    items = [{**_fields(share), "sender": user_card(sender), "snapshot": share.snapshot} for share, sender in rows]
+    items = [{**_fields(share), "sender": sender, "snapshot": share.snapshot} for share, sender in rows]
     return {"items": items, "next_cursor": next_cursor}
 
 
@@ -129,7 +128,7 @@ def sent(db: Session, user: User, status: str | None, cursor: str | None, limit:
     if status:
         query = query.where(Share.status == status)
     rows, next_cursor = _page(db, query, cursor, limit)
-    items = [{**_fields(share), "recipient": user_card(recipient)} for share, recipient in rows]
+    items = [{**_fields(share), "recipient": recipient} for share, recipient in rows]
     return {"items": items, "next_cursor": next_cursor}
 
 

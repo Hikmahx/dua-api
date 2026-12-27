@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import Field, field_validator, model_validator
 
 from app.schemas.base import CamelModel
-from app.schemas.kindred import UserCard
+from app.schemas.kindred import UserSummary
 from app.schemas.library import ItemId, text
 
 ShareType = Literal["dua", "collection", "journal"]
@@ -53,12 +53,12 @@ class ShareItem(CamelModel):
 
 
 class InboxShare(ShareItem):
-    sender: UserCard
+    sender: UserSummary
     snapshot: dict
 
 
 class SentShare(ShareItem):
-    recipient: UserCard
+    recipient: UserSummary
 
 
 class Skipped(CamelModel):

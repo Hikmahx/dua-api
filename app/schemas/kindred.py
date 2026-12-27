@@ -11,10 +11,18 @@ Group = Literal["family", "friends", "mosque", "classmates"]
 
 
 class UserCard(CamelModel):
-    """Only the first letter of the last name is ever shown to others."""
+    """Shown after a code lookup: only the first letter of the last name."""
     id: UUID
     first_name: str
     last_initial: Optional[str] = None
+    avatar: dict
+
+
+class UserSummary(CamelModel):
+    """Shown for saved people and shares."""
+    id: UUID
+    first_name: str
+    last_name: Optional[str] = None
     avatar: dict
 
 
@@ -30,7 +38,7 @@ class SaveKindredRequest(CamelModel):
 
 
 class KindredResponse(CamelModel):
-    user: UserCard
+    user: UserSummary
     groups: list[Group]
     created_at: datetime
 
