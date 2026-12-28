@@ -79,7 +79,7 @@ def _tags(value) -> list[str]:
     for tag in value if isinstance(value, list) else []:
         words = tag.lower().split() if isinstance(tag, str) else []
         cleaned = " ".join(words)
-        if words and len(words) <= MAX_TAG_WORDS and len(cleaned) <= 24 and cleaned not in tags:
+        if words and len(words) <= MAX_TAG_WORDS and len(cleaned) <= 20 and cleaned not in tags:
             tags.append(cleaned)
     return tags[:MAX_TAGS]
 
