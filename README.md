@@ -296,7 +296,9 @@ If the share was declined or no longer exists, its result is `rejected`. The res
 
 ## AI
 
-Both requests return a draft that fills the Add dua form. The AI is asked for the title, transliteration, translation, info and tags, and scan asks twice if any is missing. Whatever is still missing, including the source and reference, is left for the user to fill in. Nothing is saved until the user saves it.
+Both requests return a draft that fills the Add dua form. The AI is asked for the title, transliteration, translation, info and tags, and scan asks twice if any is missing. Whatever is still missing, including the source and reference, is left for the user to fill in.
+
+**Tags.** At most two, of one or two words each. The AI picks from the `TAGS` list in `app/services/ai.py` and only makes its own when none fits. Keep that list in step with the pre-made duas. Nothing is saved until the user saves it.
 
 | Request | Send | When the app uses it |
 |---|---|---|

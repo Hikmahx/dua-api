@@ -13,6 +13,15 @@ from app.services.reference import find_reference
 hourly_limit = RateLimit(limit=3, window_seconds=3600)
 daily_limit = RateLimit(limit=5, window_seconds=86_400)
 
+# Offered to the model first, so duas about the same thing share a tag. Match these to the pre-made duas
+TAGS = [
+    "forgiveness", "praise", "gratitude", "protection", "guidance", "mercy", "distress", "anxiety", "ease",
+    "trust", "knowledge", "parents", "morning", "evening", "sleep", "after prayer", "friday", "hereafter",
+    "tasbih", "salawat",
+]
+MAX_TAGS = 2
+MAX_TAG_WORDS = 2
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 LANGUAGE_NAMES = {
     "en": "English", "ar": "Arabic", "ur": "Urdu", "fr": "French", "tr": "Turkish",
@@ -23,7 +32,7 @@ FIELDS = """"arabicText": the dua in Arabic only, with its vowel signs
 "transliteration": in Latin letters
 "translation": the meaning in {language}
 "info": one or two plain sentences in {language} about when it is said. Do not name a source
-"tags": 1 to 5 lowercase English words"""
+"tags": 1 or 2 lowercase English tags from this list: {tags}. Only if none fits, make your own of one or two words"""
 
 SCAN_PROMPT = """Read the dua in the picture and reply with one JSON object:
 {fields}
@@ -53,13 +62,23 @@ def _image_type(image: bytes) -> str:
     raise HTTPException(status_code=422, detail="validation_failed")
 
 
+def _tags(value) -> list[str]:
+    """Holds the model to the rules: at most 2 tags of 1 or 2 words, no repeats."""
+    tags = []
+    for tag in value if isinstance(value, list) else []:
+        words = tag.lower().split() if isinstance(tag, str) else []
+        cleaned = " ".join(words)
+        if words and len(words) <= MAX_TAG_WORDS and len(cleaned) <= 24 and cleaned not in tags:
+            tags.append(cleaned)
+    return tags[:MAX_TAGS]
+
+
 def _draft(reply: dict) -> dict:
     """Keeps only what the form can take, whatever the model sent back."""
     def text(key: str, limit: int):
         value = reply.get(key)
         return value.strip()[:limit] or None if isinstance(value, str) else None
 
-    tags = reply.get("tags") if isinstance(reply.get("tags"), list) else []
     info = text("info", 1000)
     return {
         "arabic_text": text("arabicText", 5000) or "",
@@ -67,7 +86,7 @@ def _draft(reply: dict) -> dict:
         "transliteration": text("transliteration", 5000),
         "translation": text("translation", 5000),
         "info": re.sub(r"<[^>]*>", "", info) if info else None,
-        "tags": [t.lower().strip()[:24] for t in tags if isinstance(t, str) and t.strip()][:5],
+        "tags": _tags(reply.get("tags")),
     }
 
 
@@ -89,7 +108,7 @@ def scan(user_id, image: bytes, language: str) -> dict:
     data_url = f"data:{_image_type(image)};base64,{base64.b64encode(image).decode()}"
     _check_limits(user_id)
 
-    fields = FIELDS.format(language=LANGUAGE_NAMES[language])
+    fields = FIELDS.format(language=LANGUAGE_NAMES[language], tags=", ".join(TAGS))
     messages = [{"role": "user", "content": [
         {"type": "text", "text": SCAN_PROMPT.format(fields=fields)},
         {"type": "image_url", "image_url": {"url": data_url}},
@@ -115,7 +134,7 @@ def scan(user_id, image: bytes, language: str) -> dict:
 
 def generate(user_id, prompt: str, language: str) -> dict:
     _check_limits(user_id)
-    fields = FIELDS.format(language=LANGUAGE_NAMES[language])
+    fields = FIELDS.format(language=LANGUAGE_NAMES[language], tags=", ".join(TAGS))
     reply = ask_for_json(
         get_settings().GROQ_TEXT_MODEL,
         [
