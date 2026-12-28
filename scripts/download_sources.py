@@ -1,5 +1,5 @@
 """
-Downloads the Arabic Quran and six hadith books that references are checked against.
+Downloads the Arabic Quran (in two spellings) and six hadith books that references are checked against.
 Run once after installing: python scripts/download_sources.py (the Dockerfile does it on build).
 """
 from pathlib import Path
@@ -14,7 +14,10 @@ BOOKS = ["bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah"]
 
 def main():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    files = {"quran": f"{QURAN}/editions/ara-quransimple.json"}
+    files = {
+        "quran": f"{QURAN}/editions/ara-quransimple.json",  # everyday spelling
+        "quran_uthmani": f"{QURAN}/editions/ara-quranuthmanihaf.json",  # as printed in the mushaf
+    }
     files.update({book: f"{HADITH}/editions/ara-{book}.min.json" for book in BOOKS})
     for name, url in files.items():
         print(f"Downloading {name}")

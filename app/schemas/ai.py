@@ -12,7 +12,7 @@ class GenerateRequest(CamelModel):
 
 
 class DuaDraft(CamelModel):
-    """Fills the Add dua form. The user checks it before saving."""
+    """Fills the Add dua form. Only arabic_text is certain: the user fills in whatever is missing."""
     arabic_text: str
     title: Optional[str] = None
     transliteration: Optional[str] = None

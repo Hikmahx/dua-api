@@ -296,7 +296,7 @@ If the share was declined or no longer exists, its result is `rejected`. The res
 
 ## AI
 
-Both requests return a draft that fills the Add dua form. Nothing is saved until the user saves it.
+Both requests return a draft that fills the Add dua form. The AI is asked for the title, transliteration, translation, info and tags, and scan asks twice if any is missing. Whatever is still missing, including the source and reference, is left for the user to fill in. Nothing is saved until the user saves it.
 
 | Request | Send | When the app uses it |
 |---|---|---|
@@ -306,12 +306,12 @@ Both requests return a draft that fills the Add dua form. Nothing is saved until
 Setup, once:
 
 ```bash
-python scripts/download_sources.py   # about 45 MB of Quran and hadith text
+python scripts/download_sources.py   # about 50 MB of Quran and hadith text
 ```
 
 Then set `GROQ_API_KEY` in `.env`. The code that calls Groq is in `app/llm/groq.py`.
 
-**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored.
+**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored, and the Quran is searched in both everyday and Uthmani (printed mushaf) spelling.
 
 - Scan: the draft keeps the text from the picture. `source` and `reference` are added only if the words are found.
 - Generate: only a dua that is found is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
@@ -323,7 +323,7 @@ A match means those words are in that place. It does not grade a hadith, and the
 | `no_text` | no Arabic in the picture |
 | `no_verified_dua` | nothing suggested could be found in the sources |
 | `validation_failed` | not a JPEG, PNG or WebP, or over 5 MB |
-| `rate_limited` | more than 20 an hour or 100 a day |
+| `rate_limited` | more than 3 an hour or 5 a day |
 | `ai_unavailable` | Groq failed, or there is no API key |
 
 The vision model is a Groq preview, so it can be withdrawn at short notice. Change `GROQ_VISION_MODEL` if that happens.

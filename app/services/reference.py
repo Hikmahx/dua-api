@@ -22,14 +22,18 @@ BOOKS = {  # searched in this order, after the Quran
 }
 MIN_WORDS = 3  # one or two words appear everywhere
 
-MARKS = re.compile("[\u064b-\u065f\u0670\u06d6-\u06ed\u0640\u200b-\u200f]")  # vowel signs and the like
+QURAN_SPELLINGS = ["quran", "quran_uthmani"]  # everyday spelling first, then the printed mushaf's
+
+MARKS = re.compile("[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff\u0640\u200b-\u200f]")  # vowel signs and the like
 NOT_ARABIC = re.compile("[^\u0621-\u064a]+")
-SAME_LETTER = str.maketrans("أإآٱىةؤئ", "ااااي" + "هوي")  # spellings people mix up
+SPLIT_ALEF = re.compile(r" ا(?=\s|$)")  # the mushaf file splits some words before their last alef
+SAME_LETTER = str.maketrans("أإآٱىةؤئیکہ", "ااااي" + "هوي" + "يكه")  # spellings and keyboards people mix up
 
 
 def normalize(text: str) -> str:
     """Bare letters and single spaces, so two spellings of the same words match."""
-    return NOT_ARABIC.sub(" ", MARKS.sub("", text).translate(SAME_LETTER)).strip()
+    bare = NOT_ARABIC.sub(" ", MARKS.sub("", text).translate(SAME_LETTER)).strip()
+    return SPLIT_ALEF.sub("ا", bare)  # text copied from a mushaf file can carry the split too
 
 
 def _original_words(text: str, needle: str) -> str:
@@ -57,12 +61,13 @@ def _read(name: str) -> dict:
 
 
 @lru_cache
-def _quran() -> list:
+def _quran(spelling: str) -> list:
     """One entry per surah: its text, and where each ayah starts in the normalized text."""
     surahs = {}
     bismillah = None
-    for verse in _read("quran")["quran"]:
+    for verse in _read(spelling)["quran"]:
         surah, ayah, text = verse["chapter"], verse["verse"], verse["text"]
+        text = SPLIT_ALEF.sub("ا", text)
         bismillah = bismillah or text  # 1:1
         if ayah == 1 and surah != 1:
             text = text.removeprefix(bismillah).strip()  # this edition puts it in front
@@ -89,15 +94,10 @@ def _hadiths() -> list:
     return result
 
 
-def find_reference(arabic_text: str) -> Optional[dict]:
-    """{source, reference, arabic_text as the source writes it}, or None."""
-    needle = normalize(arabic_text)
-    if len(needle.split()) < MIN_WORDS:
-        return None
-    spaced = f" {needle} "
-    try:
-        for surah, text, bare, starts in _quran():
-            at = bare.find(spaced)
+def _search_quran(needle: str) -> Optional[dict]:
+    for spelling in QURAN_SPELLINGS:
+        for surah, text, bare, starts in _quran(spelling):
+            at = bare.find(f" {needle} ")
             if at == -1:
                 continue
             at += 1
@@ -105,8 +105,20 @@ def find_reference(arabic_text: str) -> Optional[dict]:
             last = [ayah for start, ayah in starts if start <= at + len(needle) - 1][-1]
             reference = f"{surah}:{first}" if first == last else f"{surah}:{first}-{last}"
             return {"source": "quran", "reference": reference, "arabic_text": _original_words(text, needle)}
+    return None
+
+
+def find_reference(arabic_text: str) -> Optional[dict]:
+    """{source, reference, arabic_text as the source writes it}, or None."""
+    needle = normalize(arabic_text)
+    if len(needle.split()) < MIN_WORDS:
+        return None
+    try:
+        found = _search_quran(needle)
+        if found:
+            return found
         for reference, text, bare in _hadiths():
-            if spaced in bare:
+            if f" {needle} " in bare:
                 return {"source": "hadith", "reference": reference, "arabic_text": _original_words(text, needle)}
     except FileNotFoundError:
         logger.warning("Source texts are missing: run python scripts/download_sources.py")
