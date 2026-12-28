@@ -22,7 +22,7 @@ BOOKS = {  # searched in this order, after the Quran
 }
 MIN_WORDS = 3  # one or two words appear everywhere
 
-QURAN_SPELLINGS = ["quran", "quran_uthmani"]  # everyday spelling first, then the printed mushaf's
+QURAN_SPELLINGS = ["quran", "quran_uthmani", "quran_indopak"]  # searched in this order
 
 MARKS = re.compile("[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u08d3-\u08ff\u0640\u200b-\u200f]")  # vowel signs and the like
 NOT_ARABIC = re.compile("[^\u0621-\u064a]+")
@@ -49,6 +49,9 @@ def _original_words(text: str, needle: str) -> str:
             letter = " "
         bare += letter
         positions.append(index)
+    for split in reversed(list(SPLIT_ALEF.finditer(bare.rstrip()))):  # the same joining normalize() does
+        bare = bare[: split.start()] + bare[split.start() + 1 :]
+        del positions[split.start()]
     start = f" {bare} ".index(f" {needle} ")
     end = positions[start + len(needle) - 1] + 1
     while end < len(text) and MARKS.match(text[end]):

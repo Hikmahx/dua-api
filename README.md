@@ -306,12 +306,12 @@ Both requests return a draft that fills the Add dua form. The AI is asked for th
 Setup, once:
 
 ```bash
-python scripts/download_sources.py   # about 50 MB of Quran and hadith text
+python scripts/download_sources.py   # about 55 MB of Quran and hadith text
 ```
 
 Then set `GROQ_API_KEY` in `.env`. The code that calls Groq is in `app/llm/groq.py`.
 
-**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored, and the Quran is searched in both everyday and Uthmani (printed mushaf) spelling.
+**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored, and the Quran is searched in everyday, Uthmani and IndoPak spelling.
 
 - Scan: the draft keeps the text from the picture. `source` and `reference` are added only if the words are found.
 - Generate: only a dua that is found is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
