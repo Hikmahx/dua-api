@@ -16,4 +16,8 @@ email-validator==2.4.0
 # Cleans the HTML in a dua's info
 nh3==0.3.0
 
+# AI, and the image upload
+groq==1.5.0
+python-multipart==0.0.30
+
 python-dotenv==1.2.2

@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Session requests allowed per minute from one IP
     AUTH_RATE_LIMIT_PER_MINUTE: int = 10
 
+    # AI (scan and generate answer 503 without a key)
+    GROQ_API_KEY: str = ""
+    GROQ_VISION_MODEL: str = "qwen/qwen3.8-27b"
+    GROQ_TEXT_MODEL: str = "openai/gpt-oss-120b"
+
     # Encrypts the Apple refresh token before it is stored
     ENCRYPTION_KEY: str = ""
 

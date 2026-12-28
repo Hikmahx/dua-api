@@ -1,0 +1,113 @@
+"""
+Finds where a dua comes from by looking for its Arabic in the real texts.
+No AI is involved, so a reference is never made up: it is found, or there is none.
+"""
+import json
+import logging
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+FOLDER = Path(__file__).resolve().parents[2] / "data" / "sources"
+BOOKS = {  # searched in this order, after the Quran
+    "bukhari": "Sahih al-Bukhari",
+    "muslim": "Sahih Muslim",
+    "abudawud": "Sunan Abi Dawud",
+    "tirmidhi": "Jami at-Tirmidhi",
+    "nasai": "Sunan an-Nasai",
+    "ibnmajah": "Sunan Ibn Majah",
+}
+MIN_WORDS = 3  # one or two words appear everywhere
+
+MARKS = re.compile("[\u064b-\u065f\u0670\u06d6-\u06ed\u0640\u200b-\u200f]")  # vowel signs and the like
+NOT_ARABIC = re.compile("[^\u0621-\u064a]+")
+SAME_LETTER = str.maketrans("أإآٱىةؤئ", "ااااي" + "هوي")  # spellings people mix up
+
+
+def normalize(text: str) -> str:
+    """Bare letters and single spaces, so two spellings of the same words match."""
+    return NOT_ARABIC.sub(" ", MARKS.sub("", text).translate(SAME_LETTER)).strip()
+
+
+def _original_words(text: str, needle: str) -> str:
+    """The part of `text`, with its vowel signs, that matched `needle`."""
+    bare, positions = "", []
+    for index, char in enumerate(text):
+        if MARKS.match(char):
+            continue
+        letter = char.translate(SAME_LETTER)
+        if NOT_ARABIC.match(letter):
+            if not bare or bare[-1] == " ":
+                continue
+            letter = " "
+        bare += letter
+        positions.append(index)
+    start = f" {bare} ".index(f" {needle} ")
+    end = positions[start + len(needle) - 1] + 1
+    while end < len(text) and MARKS.match(text[end]):
+        end += 1
+    return text[positions[start]:end]
+
+
+def _read(name: str) -> dict:
+    return json.loads((FOLDER / f"{name}.json").read_text(encoding="utf-8"))
+
+
+@lru_cache
+def _quran() -> list:
+    """One entry per surah: its text, and where each ayah starts in the normalized text."""
+    surahs = {}
+    bismillah = None
+    for verse in _read("quran")["quran"]:
+        surah, ayah, text = verse["chapter"], verse["verse"], verse["text"]
+        bismillah = bismillah or text  # 1:1
+        if ayah == 1 and surah != 1:
+            text = text.removeprefix(bismillah).strip()  # this edition puts it in front
+        surahs.setdefault(surah, []).append((ayah, text))
+
+    result = []
+    for surah, verses in surahs.items():
+        starts, bare = [], ""
+        for ayah, text in verses:
+            starts.append((len(bare) + 1, ayah))
+            bare += " " + normalize(text)
+        result.append((surah, " ".join(text for _, text in verses), bare + " ", starts))
+    return result
+
+
+@lru_cache
+def _hadiths() -> list:
+    result = []
+    for book, title in BOOKS.items():
+        for hadith in _read(book)["hadiths"]:
+            # arabicnumber is the numbering people quote. Muslim's looks like "3033.02"
+            number = int(float(hadith.get("arabicnumber") or hadith["hadithnumber"]))
+            result.append((f"{title} {number}", hadith["text"], f" {normalize(hadith['text'])} "))
+    return result
+
+
+def find_reference(arabic_text: str) -> Optional[dict]:
+    """{source, reference, arabic_text as the source writes it}, or None."""
+    needle = normalize(arabic_text)
+    if len(needle.split()) < MIN_WORDS:
+        return None
+    spaced = f" {needle} "
+    try:
+        for surah, text, bare, starts in _quran():
+            at = bare.find(spaced)
+            if at == -1:
+                continue
+            at += 1
+            first = [ayah for start, ayah in starts if start <= at][-1]
+            last = [ayah for start, ayah in starts if start <= at + len(needle) - 1][-1]
+            reference = f"{surah}:{first}" if first == last else f"{surah}:{first}-{last}"
+            return {"source": "quran", "reference": reference, "arabic_text": _original_words(text, needle)}
+        for reference, text, bare in _hadiths():
+            if spaced in bare:
+                return {"source": "hadith", "reference": reference, "arabic_text": _original_words(text, needle)}
+    except FileNotFoundError:
+        logger.warning("Source texts are missing: run python scripts/download_sources.py")
+    return None

@@ -65,6 +65,7 @@ app/
 │   ├── library.py          /api/library
 │   ├── kindred.py          /api/kindred
 │   ├── shares.py           /api/shares
+│   ├── duas.py             /api/duas (scan and generate)
 │   └── health.py           /api/health
 ├── core/
 │   ├── config.py           Settings from .env
@@ -84,12 +85,15 @@ app/
 │   ├── library.py          What a sync push accepts
 │   ├── kindred.py          What other people can see of you
 │   ├── share.py            What a share request and reply hold
+│   ├── ai.py               What scan and generate take and return
 │   └── user.py
 └── services/
     ├── auth.py             Creates the profile
     ├── user.py             Edit profile, reset user code, delete account
     ├── kindred.py          Code lookup and saved people
     ├── share.py            Sends, lists and answers shares
+    ├── ai.py               Prompts and drafts
+    ├── reference.py        Finds a dua in the Quran and hadith books
     ├── apple.py            Apple token revocation
     ├── supabase_admin.py   Deletes auth users
     ├── user_code.py        User code rules
@@ -290,6 +294,40 @@ If the share was declined or no longer exists, its result is `rejected`. The res
 | `not_found` | that share was not sent to you |
 | `rate_limited` | you reached the daily limit |
 
+## AI
+
+Both requests return a draft that fills the Add dua form. Nothing is saved until the user saves it.
+
+| Request | Send | When the app uses it |
+|---|---|---|
+| `POST /api/duas/scan` | a picture (`image`) and `language`, as a form | adding a dua from a photo |
+| `POST /api/duas/generate` | `{ "prompt": "before an exam", "language": "en" }` | asking for a dua |
+
+Setup, once:
+
+```bash
+python scripts/download_sources.py   # about 45 MB of Quran and hadith text
+```
+
+Then set `GROQ_API_KEY` in `.env`. The code that calls Groq is in `app/llm/groq.py`.
+
+**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored.
+
+- Scan: the draft keeps the text from the picture. `source` and `reference` are added only if the words are found.
+- Generate: only a dua that is found is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
+
+A match means those words are in that place. It does not grade a hadith, and the last four books include some weak ones.
+
+| Code | What happened |
+|---|---|
+| `no_text` | no Arabic in the picture |
+| `no_verified_dua` | nothing suggested could be found in the sources |
+| `validation_failed` | not a JPEG, PNG or WebP, or over 5 MB |
+| `rate_limited` | more than 20 an hour or 100 a day |
+| `ai_unavailable` | Groq failed, or there is no API key |
+
+The vision model is a Groq preview, so it can be withdrawn at short notice. Change `GROQ_VISION_MODEL` if that happens.
+
 ## How auth works
 
 - The app signs in with Supabase Auth, which issues, refreshes and revokes the tokens.
@@ -311,6 +349,7 @@ All routes live under `/api`.
 - `GET /kindred`, `PUT /kindred/{user_id}`, `DELETE /kindred/{user_id}` (see Kindred)
 - `POST /shares`, `GET /shares/inbox`, `GET /shares/sent` (see Shares)
 - `POST /shares/{share_id}/accept`, `POST /shares/{share_id}/decline`
+- `POST /duas/scan`, `POST /duas/generate` (see AI)
 - `GET /library?since=` returns what changed (see Library sync)
 - `POST /library/batch` saves a phone's changes
 - `GET /health`, `GET /health/db`
