@@ -21,6 +21,9 @@ BOOKS = {  # searched in this order, after the Quran
     "ibnmajah": "Sunan Ibn Majah",
 }
 MIN_WORDS = 3  # one or two words appear everywhere
+# hadith books are full of short phrases that are not duas ("the Messenger of Allah said", salawat)
+MIN_HADITH_WORDS = 5
+STRICT_BOOKS = ("Sahih al-Bukhari", "Sahih Muslim")
 
 QURAN_SPELLINGS = ["quran", "quran_uthmani", "quran_indopak"]  # searched in this order
 
@@ -111,16 +114,21 @@ def _search_quran(needle: str) -> Optional[dict]:
     return None
 
 
-def find_reference(arabic_text: str) -> Optional[dict]:
-    """{source, reference, arabic_text as the source writes it}, or None."""
+def find_reference(arabic_text: str, strict: bool = False) -> Optional[dict]:
+    """
+    {source, reference, arabic_text as the source writes it}, or None.
+    strict: of the hadith books, only Bukhari and Muslim.
+    """
     needle = normalize(arabic_text)
     if len(needle.split()) < MIN_WORDS:
         return None
     try:
         found = _search_quran(needle)
-        if found:
+        if found or len(needle.split()) < MIN_HADITH_WORDS:
             return found
         for reference, text, bare in _hadiths():
+            if strict and not reference.startswith(STRICT_BOOKS):
+                continue
             if f" {needle} " in bare:
                 return {"source": "hadith", "reference": reference, "arabic_text": _original_words(text, needle)}
     except FileNotFoundError:

@@ -313,19 +313,19 @@ python scripts/download_sources.py   # about 55 MB of Quran and hadith text
 
 Then set `GROQ_API_KEY` in `.env`. The code that calls Groq is in `app/llm/groq.py`.
 
-**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. Vowel signs and small spelling differences are ignored, and the Quran is searched in everyday, Uthmani and IndoPak spelling.
+**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. A Quran match needs at least three words and a hadith match five, so very short adhkar found only in hadith get no reference. Vowel signs and small spelling differences are ignored, and the Quran is searched in everyday, Uthmani and IndoPak spelling.
 
 - Scan: the draft keeps the text from the picture. `source` and `reference` are added only if the words are found.
-- Generate: only a dua that is found is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
+- Generate: only a dua found in the Quran, Bukhari or Muslim is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
 
-A match means those words are in that place. It does not grade a hadith, and the last four books include some weak ones.
+A match means those words are in that place. It does not grade a hadith, and the last four books, which only scan searches, include some weak ones. Users should check a reference before saving.
 
 | Code | What happened |
 |---|---|
 | `no_text` | no Arabic in the picture |
 | `no_verified_dua` | nothing suggested could be found in the sources |
 | `validation_failed` | not a JPEG, PNG or WebP, or over 5 MB |
-| `rate_limited` | more than 3 an hour or 5 a day |
+| `rate_limited` | more than 3 drafts an hour or 5 a day, or more than 10 tries an hour or 20 a day |
 | `ai_unavailable` | Groq failed, or there is no API key |
 
 The vision model is a Groq preview, so it can be withdrawn at short notice. Change `GROQ_VISION_MODEL` if that happens.

@@ -28,7 +28,8 @@ class RateLimit:
     def __call__(self, request: Request) -> None:
         self.check(request.client.host if request.client else "unknown")
 
-    def check(self, key: str) -> None:
+    def check(self, key: str, count: bool = True) -> None:
+        """Raises when the limit is reached. With count=False it only looks: call `add` later."""
         now = time.monotonic()
         with self._lock:
             if len(self._hits) > 10_000:  # drops IPs that have gone quiet
@@ -43,7 +44,12 @@ class RateLimit:
                     detail="rate_limited",
                     headers={"Retry-After": str(retry_after)},
                 )
-            hits.append(now)
+            if count:
+                hits.append(now)
+
+    def add(self, key: str) -> None:
+        with self._lock:
+            self._hits[key].append(time.monotonic())
 
     def _sweep(self, now: float) -> None:
         quiet = [k for k, h in self._hits.items() if not h or h[-1] <= now - self.window]

@@ -9,9 +9,13 @@ from app.core.rate_limit import RateLimit
 from app.llm.groq import ask_for_json
 from app.services.reference import find_reference
 
-# Per user, for scan and generate together. Low because Groq's free plan is shared by everyone
+# Per user, for scan and generate together. Only drafts that are returned count towards these
+# (low, because Groq's free plan is shared by everyone)
 hourly_limit = RateLimit(limit=3, window_seconds=3600)
 daily_limit = RateLimit(limit=5, window_seconds=86_400)
+# every try counts towards these, so failing requests cannot use up Groq either
+hourly_attempts = RateLimit(limit=10, window_seconds=3600)
+daily_attempts = RateLimit(limit=20, window_seconds=86_400)
 
 # Offered to the model first, so duas about the same thing share a tag. Match these to the pre-made duas
 TAGS = [
@@ -47,8 +51,15 @@ If the request is not about a dua, reply {{"duas": []}}."""
 
 
 def _check_limits(user_id) -> None:
-    hourly_limit.check(str(user_id))
-    daily_limit.check(str(user_id))
+    hourly_limit.check(str(user_id), count=False)
+    daily_limit.check(str(user_id), count=False)
+    hourly_attempts.check(str(user_id))
+    daily_attempts.check(str(user_id))
+
+
+def _count_draft(user_id) -> None:
+    hourly_limit.add(str(user_id))
+    daily_limit.add(str(user_id))
 
 
 def _image_type(image: bytes) -> str:
@@ -115,9 +126,14 @@ def scan(user_id, image: bytes, language: str) -> dict:
     ]}]
     draft = None
     for _ in range(2):  # one more try if something was left out
-        reply = ask_for_json(
-            get_settings().GROQ_VISION_MODEL, messages, max_tokens=2000, reasoning_effort="none"
-        )
+        try:
+            reply = ask_for_json(
+                get_settings().GROQ_VISION_MODEL, messages, max_tokens=2000, reasoning_effort="none"
+            )
+        except HTTPException:
+            if draft is None:
+                raise
+            break  # the second try failed: the first reply is still good
         attempt = _draft(reply)
         if _has_arabic(attempt["arabic_text"]) and (draft is None or _missing(attempt) < _missing(draft)):
             draft = attempt
@@ -129,6 +145,7 @@ def scan(user_id, image: bytes, language: str) -> dict:
     found = find_reference(draft["arabic_text"])
     if found:  # the text stays as it was in the picture
         draft["source"], draft["reference"] = found["source"], found["reference"]
+    _count_draft(user_id)
     return draft
 
 
@@ -149,8 +166,9 @@ def generate(user_id, prompt: str, language: str) -> dict:
         if not isinstance(candidate, dict):
             continue
         draft = _draft(candidate)
-        found = find_reference(draft["arabic_text"])
+        found = find_reference(draft["arabic_text"], strict=True)
         if found:
+            _count_draft(user_id)
             # the Arabic comes from the source itself, not from the model
             return {**draft, **found}
     # better nothing than a dua that cannot be traced
