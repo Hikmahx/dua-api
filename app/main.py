@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.body_limit import BodySizeLimit
 from app.core.config import get_settings
 from app.db.database import init_db
 from app.routers import auth, duas, health, kindred, library, shares, users
@@ -24,6 +25,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+
+# added first, so CORS wraps it and a browser can read the 413
+app.add_middleware(BodySizeLimit)
 
 # CORS
 app.add_middleware(

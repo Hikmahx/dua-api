@@ -25,6 +25,7 @@ TAGS = [
 ]
 MAX_TAGS = 2
 MAX_TAG_WORDS = 2
+MAX_TAG_LENGTH = 20
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 LANGUAGE_NAMES = {
@@ -79,7 +80,7 @@ def _tags(value) -> list[str]:
     for tag in value if isinstance(value, list) else []:
         words = tag.lower().split() if isinstance(tag, str) else []
         cleaned = " ".join(words)
-        if words and len(words) <= MAX_TAG_WORDS and len(cleaned) <= 20 and cleaned not in tags:
+        if words and len(words) <= MAX_TAG_WORDS and len(cleaned) <= MAX_TAG_LENGTH and cleaned not in tags:
             tags.append(cleaned)
     return tags[:MAX_TAGS]
 
