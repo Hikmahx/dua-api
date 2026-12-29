@@ -4,8 +4,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.rate_limit import RateLimit
+from app.models.block import Block
 from app.models.kindred import Kindred
 from app.models.user import User
+from app.services.block import has_blocked
 from app.services.user_code import is_valid_user_code, normalize_user_code
 
 # Per user. The daily limit is what stops someone guessing codes
@@ -21,8 +23,8 @@ def find_by_code(db: Session, user: User, raw_code: str) -> dict:
     daily_limit.check(str(user.id))
 
     found = db.scalar(select(User).where(User.user_code == code))
-    # your own code looks the same as an unknown one
-    if found is None or found.id == user.id:
+    # your own code, or that of someone who blocked you, looks the same as an unknown one
+    if found is None or found.id == user.id or has_blocked(db, found.id, user.id):
         raise HTTPException(status_code=404, detail="user_code_not_found")
     return {
         "id": found.id,
@@ -40,7 +42,9 @@ def list_kindred(db: Session, user: User) -> dict:
     rows = db.execute(
         select(Kindred, User)
         .join(User, User.id == Kindred.kindred_id)
-        .where(Kindred.user_id == user.id)
+        # people who blocked you are left out, and come back if they unblock you
+        .where(Kindred.user_id == user.id,
+               Kindred.kindred_id.not_in(select(Block.blocker_id).where(Block.blocked_id == user.id)))
         .order_by(func.lower(User.first_name), func.lower(User.last_name))
     )
     return {"items": [_entry(row, other) for row, other in rows]}
@@ -51,7 +55,7 @@ def save_kindred(db: Session, user: User, other_id, groups: list[str]) -> dict:
     if other_id == user.id:
         raise HTTPException(status_code=400, detail="cannot_add_self")
     other = db.get(User, other_id)
-    if other is None:
+    if other is None or has_blocked(db, other_id, user.id):
         raise HTTPException(status_code=404, detail="user_not_found")
     # one statement, so saving the same person twice at once cannot fail
     db.execute(

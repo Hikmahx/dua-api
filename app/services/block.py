@@ -10,6 +10,10 @@ from app.models.share import Share
 from app.models.user import User
 
 
+def has_blocked(db: Session, blocker_id, blocked_id) -> bool:
+    return db.get(Block, (blocker_id, blocked_id)) is not None
+
+
 def list_blocks(db: Session, user: User) -> dict:
     rows = db.execute(
         select(Block, User)

@@ -304,7 +304,9 @@ If the share was declined or no longer exists, its result is `rejected`. The res
 
 - A blocked person cannot send you shares. They are not told: their share shows as `declined`.
 - Shares from them that were waiting are declined. Unblocking does not bring them back.
-- Blocking is one way, and it does not change anyone's kindred.
+- To someone you blocked, your user code is "not found", they cannot save you, you are left out of their kindred list, and their sent shares no longer show your last name. Unblocking undoes this.
+- Blocking is one way. It does not remove them from your own kindred.
+- Blocking yourself returns `400 cannot_block_self`.
 
 ## AI
 

@@ -139,7 +139,15 @@ def sent(db: Session, user: User, status: str | None, cursor: str | None, limit:
     if status:
         query = query.where(Share.status == status)
     rows, next_cursor = _page(db, query, cursor, limit)
-    items = [{**_fields(share), "recipient": recipient} for share, recipient in rows]
+    blockers = set(db.scalars(select(Block.blocker_id).where(Block.blocked_id == user.id)))
+
+    def card(other: User):
+        if other.id not in blockers:
+            return other
+        # someone who blocked you no longer shows you their last name
+        return {"id": other.id, "first_name": other.first_name, "avatar": other.avatar}
+
+    items = [{**_fields(share), "recipient": card(recipient)} for share, recipient in rows]
     return {"items": items, "next_cursor": next_cursor}
 
 
