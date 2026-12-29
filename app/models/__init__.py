@@ -10,3 +10,4 @@ from app.models.library import (  # noqa: F401
 )
 from app.models.kindred import Kindred  # noqa: F401
 from app.models.share import Share  # noqa: F401
+from app.models.block import Block  # noqa: F401

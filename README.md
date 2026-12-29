@@ -294,6 +294,18 @@ If the share was declined or no longer exists, its result is `rejected`. The res
 | `not_found` | that share was not sent to you |
 | `rate_limited` | you reached the daily limit |
 
+## Blocking
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/blocks` | the people you have blocked |
+| `PUT /api/blocks/{user_id}` | blocks a person |
+| `DELETE /api/blocks/{user_id}` | unblocks them |
+
+- A blocked person cannot send you shares. They are not told: their share shows as `declined`.
+- Shares from them that were waiting are declined. Unblocking does not bring them back.
+- Blocking is one way, and it does not change anyone's kindred.
+
 ## AI
 
 Both requests return a draft that fills the Add dua form. The AI is asked for the title, transliteration, translation, info and tags, and scan asks twice if any is missing. Whatever is still missing, including the source and reference, is left for the user to fill in.
@@ -351,6 +363,7 @@ All routes live under `/api`.
 - `GET /kindred`, `PUT /kindred/{user_id}`, `DELETE /kindred/{user_id}` (see Kindred)
 - `POST /shares`, `GET /shares/inbox`, `GET /shares/sent` (see Shares)
 - `POST /shares/{share_id}/accept`, `POST /shares/{share_id}/decline`
+- `GET /blocks`, `PUT /blocks/{user_id}`, `DELETE /blocks/{user_id}` (see Blocking)
 - `POST /duas/scan`, `POST /duas/generate` (see AI)
 - `GET /library?since=` returns what changed (see Library sync)
 - `POST /library/batch` saves a phone's changes

@@ -7,6 +7,7 @@ from sqlalchemy import func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.models.block import Block
 from app.models.library import Collection, Dua
 from app.models.share import Share
 from app.models.user import User
@@ -58,6 +59,10 @@ def create_shares(db: Session, user: User, body: CreateShareRequest) -> dict:
         raise HTTPException(status_code=429, detail="rate_limited", headers={"Retry-After": "3600"})
 
     existing = set(db.scalars(select(User.id).where(User.id.in_(recipients))))
+    # the people here who have blocked the sender
+    blockers = set(db.scalars(
+        select(Block.blocker_id).where(Block.blocked_id == user.id, Block.blocker_id.in_(recipients))
+    ))
     shares, skipped = [], []
     for recipient_id in recipients:
         reason = None
@@ -66,11 +71,15 @@ def create_shares(db: Session, user: User, body: CreateShareRequest) -> dict:
         elif recipient_id not in existing:
             reason = "user_not_found"
         else:
+            # stored as already declined: it never reaches them, and the reply looks like any other
+            answered = {}
+            if recipient_id in blockers:
+                answered = {"status": "declined", "responded_at": datetime.now(timezone.utc)}
             # does nothing when the same item is already waiting, even if two requests arrive at once
             share = db.scalar(
                 insert(Share)
                 .values(type=body.type, target_id=body.target_id, sender_id=user.id,
-                        recipient_id=recipient_id, snapshot=snapshot)
+                        recipient_id=recipient_id, snapshot=snapshot, **answered)
                 .on_conflict_do_nothing()
                 .returning(Share)
             )
@@ -116,7 +125,9 @@ def inbox(db: Session, user: User, cursor: str | None, limit: int) -> dict:
     query = (
         select(Share, User)
         .join(User, User.id == Share.sender_id)
-        .where(Share.recipient_id == user.id, Share.status == "pending")
+        .where(Share.recipient_id == user.id, Share.status == "pending",
+               # covers a share sent at the same moment as the block
+               Share.sender_id.not_in(select(Block.blocked_id).where(Block.blocker_id == user.id)))
     )
     rows, next_cursor = _page(db, query, cursor, limit)
     items = [{**_fields(share), "sender": sender, "snapshot": share.snapshot} for share, sender in rows]
