@@ -58,8 +58,11 @@ class DuaData(CamelModel):
 
     @model_validator(mode="after")
     def check_source(self):
-        if (self.source is None) != (self.reference is None):
-            raise ValueError("source and reference come together")
+        # the form lets a source be picked without a reference, but not the other way round
+        if self.reference is None:
+            return self
+        if self.source is None:
+            raise ValueError("a reference needs a source")
         if self.source == "quran":
             match = QURAN_REFERENCE.fullmatch(self.reference.strip())
             surah, start, end = (int(n or 0) for n in match.groups()) if match else (0, 0, 0)
