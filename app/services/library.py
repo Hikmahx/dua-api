@@ -5,7 +5,7 @@ When saving, the latest change wins, and a tie goes to the server.
 from datetime import datetime, timezone
 
 import nh3
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ from app.services import share as share_service
 # The tags the app can show (see lib/rich-text.ts). Everything else, and every attribute, is removed
 INFO_TAGS = {"p", "div", "br", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "b", "strong", "i", "em"}
 NAME_MAX_LENGTH = 40
+MAX_JOURNAL_LISTS = 10
 # many rows per user, each with an id: the model, and its name in replies
 ITEMS = {
     "dua": (Dua, "duas"),
@@ -128,6 +129,15 @@ def _delete_list_duas(db: Session, user_id, list_id: str, at: datetime, seq: int
         _delete(row, "journalDua", at, seq)
 
 
+def _journal_is_full(db: Session, user_id) -> bool:
+    count = db.scalar(
+        select(func.count())
+        .select_from(JournalList)
+        .where(JournalList.owner_id == user_id, JournalList.deleted_at.is_(None))
+    )
+    return count >= MAX_JOURNAL_LISTS
+
+
 def _apply(db: Session, user_id, operation, seq: int, now: datetime) -> dict:
     """Applies one operation and returns its result."""
     kind = operation.type
@@ -151,9 +161,16 @@ def _apply(db: Session, user_id, operation, seq: int, now: datetime) -> dict:
 
     if kind == "journalDua" and not deleting:
         parent = db.get(JournalList, (user_id, data.list_id))
-        if parent is not None and parent.deleted_at:
+        if parent is None:
+            return {**result, "status": "rejected"}
+        if parent.deleted_at:
             gone = {"id": item_id, "deletedAt": _iso(parent.deleted_at)}
             return {**result, "status": "superseded", "current": gone}
+
+    # a new list, or a deleted one coming back, needs a free place
+    if kind == "journalList" and not deleting and (row is None or row.deleted_at):
+        if _journal_is_full(db, user_id):
+            return {**result, "status": "rejected"}
 
     if row is None:
         row = model(owner_id=user_id) if kind in SINGLES else model(owner_id=user_id, id=item_id)

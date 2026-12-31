@@ -213,6 +213,7 @@ A reply looks like this:
 - A collection name already in use is saved as "Name (2)". Journal list names are saved as sent.
 - Each journal dua is saved on its own, so two phones adding to one list keep both. A list's `duaIds` may miss one, so the app must show it at the end.
 - Deleting a journal list deletes its duas. A dua sent later for that list is refused as `superseded`, unless the list was saved again after it was deleted.
+- An account holds at most 10 journal lists. A list beyond that is answered `rejected`, and so is a dua whose list the server does not have. Edits and deletes of saved lists still work.
 - Operations run in order: send deletes first, then duas, collections and favorites, then journal lists, journal duas and their order.
 
 ### Errors
