@@ -261,7 +261,7 @@ A share sends a copy of a dua, collection or journal list. Nothing is added to t
 | `POST /api/shares` | sends to up to 50 people | the Send button |
 | `GET /api/shares/inbox` | shares waiting for you | opening the app, notifications |
 | `GET /api/shares/sent` | what you sent and the answers (`?status=accepted` to filter) | Sent shares, notifications |
-| `POST /api/shares/{share_id}/accept` | accepts a **journal list** | after the app saves the list |
+| `POST /api/shares/{share_id}/accept` | accepts a **journal list** | accepting it again is fine, so a lost reply can be retried |
 | `POST /api/shares/{share_id}/decline` | declines any share | Decline button |
 
 Sending:

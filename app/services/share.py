@@ -172,7 +172,8 @@ def accept_journal(db: Session, user: User, share_id) -> dict:
     share = _received(db, user.id, share_id)
     if share.type != "journal":  # duas and collections are accepted in POST /library/batch
         raise HTTPException(status_code=422, detail="validation_failed")
-    _answer(share, "accepted")
+    if share.status != "accepted":  # accepted already: the app is asking again after a lost reply
+        _answer(share, "accepted")
     return _fields(share)
 
 
