@@ -19,6 +19,7 @@ BOOKS = {  # searched in this order, after the Quran
     "tirmidhi": "Jami at-Tirmidhi",
     "nasai": "Sunan an-Nasai",
     "ibnmajah": "Sunan Ibn Majah",
+    "malik": "Muwatta Malik",
 }
 MIN_WORDS = 3  # one or two words appear everywhere
 # hadith books are full of short phrases that are not duas ("the Messenger of Allah said", salawat)

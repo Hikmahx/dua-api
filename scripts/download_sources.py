@@ -1,5 +1,5 @@
 """
-Downloads the Arabic Quran (in three spellings) and six hadith books that references are checked against.
+Downloads the Arabic Quran (in three spellings) and seven hadith books that references are checked against.
 Run once after installing: python scripts/download_sources.py (the Dockerfile does it on build).
 """
 from pathlib import Path
@@ -9,7 +9,7 @@ FOLDER = Path(__file__).resolve().parent.parent / "data" / "sources"
 # pinned to a commit, so the text cannot change without us noticing
 QURAN = "https://raw.githubusercontent.com/fawazahmed0/quran-api/93e6f64925ae76273520d636fcaaf061129f2316"
 HADITH = "https://raw.githubusercontent.com/fawazahmed0/hadith-api/df57907be35291c91ad6a6691180e22ca9920784"
-BOOKS = ["bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah"]
+BOOKS = ["bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah", "malik"]
 
 
 def main():

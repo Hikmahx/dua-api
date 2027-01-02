@@ -328,7 +328,7 @@ python scripts/download_sources.py   # about 55 MB of Quran and hadith text
 
 Then set `GROQ_API_KEY` in `.env`. The code that calls Groq is in `app/llm/groq.py`.
 
-**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai and Ibn Majah. A Quran match needs at least three words and a hadith match five, so very short adhkar found only in hadith get no reference. Vowel signs and small spelling differences are ignored, and the Quran is searched in everyday, Uthmani and IndoPak spelling.
+**How references are checked.** The AI never gives the source. The server searches the Arabic in the Quran, then Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah and Muwatta Malik. A Quran match needs at least three words and a hadith match five, so very short adhkar found only in hadith get no reference. Vowel signs and small spelling differences are ignored, and the Quran is searched in everyday, Uthmani and IndoPak spelling.
 
 - Scan: the draft keeps the text from the picture. `source` and `reference` are added only if the words are found.
 - Generate: only a dua found in the Quran, Bukhari or Muslim is returned, with the Arabic copied from the source. Otherwise the answer is `no_verified_dua`.
