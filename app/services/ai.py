@@ -126,10 +126,11 @@ def scan(user_id, image: bytes, language: str) -> dict:
         {"type": "image_url", "image_url": {"url": data_url}},
     ]}]
     draft = None
+    # 1000 is all the output a minute that Groq's free plan allows this model: a higher cap is refused outright
     for _ in range(2):  # one more try if something was left out
         try:
             reply = ask_for_json(
-                get_settings().GROQ_VISION_MODEL, messages, max_tokens=2000, reasoning_effort="none"
+                get_settings().GROQ_VISION_MODEL, messages, max_tokens=1000, reasoning_effort="none"
             )
         except HTTPException:
             if draft is None:
